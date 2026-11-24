@@ -66,6 +66,7 @@ All keys below follow `Ctrl-b`; uppercase letters mean Shift.
 | `[`, `/` | Scroll and copy; search the terminal |
 | `w` | Search spaces and tabs |
 | `:` | Search commands; search for `help` to show full help |
+| `q` | Quit Herdr after confirmation. Terminal programs keep running. |
 | `Ctrl-b` again | Send a literal Ctrl-b to the focused terminal |
 
 Numbered tabs run left to right and agents top to bottom, updating as they

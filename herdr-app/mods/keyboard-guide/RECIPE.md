@@ -60,9 +60,10 @@ The header and available destinations follow live app state.
   processed in order. The underlying program receives no copy keys. Clicking
   outside cancels the popup instead of leaving an unfocused strip on screen.
 - **Workspace:** `b` toggles the sidebar, `s` opens settings, `:` opens the
-  guide's command search, `/` searches the terminal, and `q` minimizes the
-  window while terminal programs keep running. Help is available by searching
-  for `help` in the commands list.
+  guide's command search, and `/` searches the terminal. Press `q` to quit
+  Herdr, then `y` or Enter to confirm or Escape to cancel. Terminal programs
+  keep running after Herdr quits. Search for `minimize` to minimize the
+  window or `help` for more keys.
 - **Cancel/confirm:** Escape, Ctrl-[ or Ctrl-c leaves. Backspace goes back. Closing
   a pane/tab/space captures that target and asks for Enter/y; n returns.
   Ctrl-b a second time sends a literal Ctrl-b to the focused terminal.
@@ -139,10 +140,9 @@ The dotfiles installer instead manages individual file links and backups.
 
 - This is the desktop app's native mod, not the independent Herdr TUI.
 - The TUI wins over conflicting tmux bindings: `b` toggles the sidebar and
-  `%` remains Shift-5 for agent 5. `q` minimizes the window; it never kills
-  terminals. In Herdr 0.1.16, `app.hide`, `app.hide_others` and `app.show_all`
-  do nothing when dispatched from a mod, so the guide omits them and uses
-  `window.minimize` for `q`.
+  `%` remains Shift-5 for agent 5. In Herdr 0.1.16, `app.hide`,
+  `app.hide_others` and `app.show_all` do nothing when dispatched from a mod,
+  so the guide omits them.
 - Keyboard pane resizing, pane renaming, and edit-scrollback have no app
   command. `r`, `P`, and `e` explain alternatives. `R` explains live reload.
 - The optional panels are personal clones and do not receive upstream mod
@@ -179,7 +179,8 @@ The dotfiles installer instead manages individual file links and backups.
   Copy keys never enter the shell.
 - Ctrl-b Ctrl-b reaches the focused terminal; clipboard and text editing
   still work. With the single-entry keymap, competing global shortcuts no
-  longer open a second command interface. `q` minimizes the window.
+  longer open a second command interface. Ctrl-b q opens **Quit Herdr?**
+  and Escape cancels. Confirm with `y` or Enter to quit.
 - Remove worktree search refuses the main checkout and unavailable Git
   folders; a linked worktree reaches the native dialog without removal
   during the read-only preflight.

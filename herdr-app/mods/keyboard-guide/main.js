@@ -3,7 +3,7 @@
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { agents, spaces, panes, terminals, focused, props, closeOverlay,
-  openOverlay, run, theme, hc, exec, checking, nextCommand, commands, layouts, themes, shared, window, settings } from "herdr";
+  openOverlay, run, theme, hc, exec, checking, nextCommand, commands, layouts, themes, shared, settings } from "herdr";
 
 const directions = { h: "left", j: "down", k: "up", l: "right",
   left: "left", down: "down", up: "up", right: "right" };
@@ -54,7 +54,8 @@ const ROOT = [
     action("s", "Settings…", "app.settings"),
     mode(":", "Find any command…", "commands"),
     action("shift-g", "New worktree…", "worktree", {}, "space"),
-    action("q", "Minimize; keep terminals", "window.minimize")]],
+    { keys: ["q"], label: "Quit Herdr…", command: "app.quit", words: "app exit keep terminals",
+      confirm: true, confirmMessage: "Terminal programs will keep running after Herdr quits." }]],
 ];
 
 function guideCommandId(command, args = {}) {
@@ -64,7 +65,7 @@ function guideCommandId(command, args = {}) {
 function guideCatalogue(rootGroups, snapshot) {
   const { commandInfo, layoutNames = [], themeNames = [], focus: f,
     spaces: allSpaces = [], agents: allAgents = [], panes: allPanes = [],
-    terminals: allTerminals = [], layoutName = "main", platform = "macos" } = snapshot;
+    terminals: allTerminals = [], layoutName = "main" } = snapshot;
   const known = new Map(commandInfo.map(c => [c.name, c]));
   // v0.1.16 advertises these but run() dispatches them as no-ops. The native
   // key handler owns them; a custom keyboard entry must not promise them.
@@ -142,8 +143,7 @@ function guideCatalogue(rootGroups, snapshot) {
     ["app.zoom_in", {}, "App", "Zoom in", "bigger font"],
     ["app.zoom_out", {}, "App", "Zoom out", "smaller font"],
     ["app.zoom_reset", {}, "App", "Reset zoom", "normal font"],
-    ["app.quit", {}, "App", "Quit Herdr…", "exit keep terminals"],
-    ["window.minimize", {}, "Window", "Minimize window"],
+    ["window.minimize", {}, "Window", "Minimize window", "keep terminals"],
     ["window.maximize", {}, "Window", "Maximize / restore window"],
     ["window.close", {}, "Window", "Close window…", "quit"],
   ];
@@ -156,13 +156,9 @@ function guideCatalogue(rootGroups, snapshot) {
     "app.reset": "This sets your shown layout and keys aside and restores Herdr's defaults.",
     "app.update": "Herdr will restart into its downloaded update; terminals keep running.",
     "app.update_core": "Herdr will update its terminal service; terminals keep running.",
-    "app.quit": "Herdr will quit; its terminal programs keep running.",
     "window.close": "This closes the window; on Linux it also quits Herdr. Terminals keep running.",
   };
   for (const [name, args, group, label, words] of named) {
-    // The guide owns the removed Cmd-M shortcut, so unlike the native palette
-    // it must expose real window controls on macOS too.
-    if (platform !== "macos" && name === "app.quit") continue;
     command(name, args, group, label, words, { needs: focusNeeds(name),
       confirm: !!confirmations[name], confirmMessage: confirmations[name] });
   }
@@ -395,7 +391,7 @@ export default class KeyboardGuide extends View {
     } else {
       entries = guideCatalogue(ROOT, { commandInfo: commands(), layoutNames: layouts(), themeNames: themes(),
         focus: this.context(), spaces: spaces(), agents: agents(), panes: panes(), terminals: terminals(),
-        layoutName: shared("layout") ?? "keyboard", platform: window()?.platform });
+        layoutName: shared("layout") ?? "keyboard" });
     }
     const words = this.query.toLowerCase().trim().split(/\s+/).filter(Boolean);
     return entries.filter(e => words.every(word => `${e.label} ${e.group} ${e.words ?? ""}`.toLowerCase().includes(word)));
@@ -667,7 +663,7 @@ export default class KeyboardGuide extends View {
       root.child(div().text_color(t.muted).child(this.pending?.confirmMessage ?? "This closes the selected work and its running terminal programs."));
       root.child(div().text_color(t.accent).child("Enter / y  confirm     n / Backspace  go back     Esc  cancel"));
     } else if (this.mode === "help") {
-      root.child(div().child("TUI keys: v / − split · Shift-1…9 choose agents · q minimizes the window."));
+      root.child(div().child("v / − split · Shift-1…9 choose agents · q asks to quit Herdr."));
       root.child(div().child("tmux copy flow: [ enters copy mode · v starts selection · y copies."));
       root.child(div().child("Ctrl-b Ctrl-b sends a literal Ctrl-b to your terminal."));
       root.child(div().text_color(t.muted).child("Pane resize, pane rename and edit-scrollback have no app command yet."));

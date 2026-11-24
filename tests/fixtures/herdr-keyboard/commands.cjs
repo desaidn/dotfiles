@@ -231,12 +231,26 @@ test('Former direct shortcuts remain reachable through named search actions', ()
     ['Move tab left', ['tab.move', { id: 't1', by: -1 }]], ['Move tab right', ['tab.move', { id: 't1', by: 1 }]],
     ['Swap pane left', ['pane.swap', { direction: 'left' }]], ['Swap pane right', ['pane.swap', { direction: 'right' }]],
     ['Swap pane up', ['pane.swap', { direction: 'up' }]], ['Swap pane down', ['pane.swap', { direction: 'down' }]],
-    ['Minimize; keep terminals', ['window.minimize', {}]], ['Maximize / restore window', ['window.maximize', {}]],
+    ['Minimize window', ['window.minimize', {}]], ['Maximize / restore window', ['window.maximize', {}]],
   ]) {
     fresh(); choose(label);
     assert.deepEqual(scene.calls, [expected], label);
   }
-  fresh(); choose('Quit Herdr…');
+});
+
+test('Prefix q and command search ask before quitting Herdr', () => {
+  press('q');
+  assert.equal(guide.mode, 'confirm');
+  assert.match(text(guide.render(cx)), /Quit Herdr\?.*Terminal programs will keep running/);
+  assert.deepEqual(scene.calls, []);
+  press('escape');
+  assert.equal(scene.closed, 1);
+  assert.deepEqual(scene.calls, []);
+
+  fresh(); press('q'); press('y');
+  assert.deepEqual(scene.calls, [['app.quit', {}]]);
+
+  fresh(); choose('Quit Herdr…', 'exit');
   assert.equal(guide.mode, 'confirm');
   assert.deepEqual(scene.calls, []);
   press('enter');
