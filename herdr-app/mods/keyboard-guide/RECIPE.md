@@ -29,8 +29,8 @@ button opens the same guide as the prefix key.
 
 The prefix captures the next key; unrelated input is not sent to the shell.
 Known one-shot commands close the guide and act. `g` replaces the hint list
-with persistent navigation controls, `a` lists numbered agents, `[` opens
-the smaller scroll/copy popup. `w` searches spaces and tabs; `:` opens
+with persistent navigation controls, `a` searches agents, and `[` opens
+the smaller scroll/copy popup. `w` searches spaces and tabs, and `:` opens
 the commands list immediately. Search for `help` and choose **More keys &
 app limits** for the remaining keys and app limits inside the guide.
 The header and available destinations follow live app state.
@@ -41,16 +41,18 @@ The header and available destinations follow live app state.
 - **Panes:** `v` splits side by side; `-` or `"` splits above/below. `z`
   toggles zoom; `x` asks before closing.
 - **Tabs:** `c` creates, `p/n` move, `1…9` select, `T` renames and `X` closes.
+  Tab badges skip settled tabs and stop at nine.
 - **Spaces:** `N` creates, `W` renames, `D` closes, `w` searches spaces and
   tabs inside the guide, and `G` opens the native new-worktree dialog.
-- **Agents:** Shift-1…9 selects from the exact list shown by `a`, following
-  the numbered sidebar from top to bottom. Numbers update as rows move,
-  are pinned or are folded. Visible kept children participate; repeated
-  child rows and folded rows consume no extra number. Rows show the agent's
-  working, blocked, idle, or done state as text. Beyond nine agents, use
-  navigation mode's `[/]`. Without the numbered sidebar, the guide uses
-  pins first, then space/tab order. Background children without panes are
-  not numbered. Tab badges skip settled tabs and stop at nine.
+- **Agents:** `a` searches the agents in sidebar order. Type a space, tab,
+  pane name, terminal title, program, status, or terminal address. Use ↑/↓
+  and Enter to focus a match, including agents beyond the first nine.
+  `Ctrl-b Shift-1…9` jumps directly to the corresponding sidebar row.
+  Filtering keeps each row's shortcut. Pinning, folding, or reordering the
+  sidebar updates the shortcuts. Visible kept children participate, and
+  repeated child rows consume no extra number. Background children without
+  panes have no shortcut. Without the numbered sidebar, the guide uses pins
+  first, then space/tab order.
 - **Scroll and copy:** `[` enters copy mode. `h j k l` move its cursor;
   `v` anchors selection, `V` selects a line, and `y` or Enter copies.
   Ctrl-u/d move by a page, g/G go to the top/bottom, and 0/$ move to line
@@ -68,9 +70,9 @@ The header and available destinations follow live app state.
   a pane/tab/space captures that target and asks for Enter/y; n returns.
   Ctrl-b a second time sends a literal Ctrl-b to the focused terminal.
 
-In command or place search, type to filter, use ↑/↓ or Ctrl-p/n to choose,
-and Enter to run. Ctrl-b returns to the main hints; Escape closes. Command
-search includes pane swaps, moving tabs, pinning agents, layouts, themes,
+In command, place, or agent search, type to filter, use ↑/↓ or Ctrl-p/n to
+choose, and press Enter to select. Ctrl-b returns to the main hints and Escape
+closes. Command search includes pane swaps, moving tabs, pinning agents, layouts, themes,
 zoom, updates and window controls. Close, reset, quit and update actions
 explain their consequence before confirmation. Settings and name prompts
 use native dialogs; search and help remain inside the guide.
@@ -164,8 +166,9 @@ The dotfiles installer instead manages individual file links and backups.
 - Ctrl-b opens the complete guide; g changes the hints; Escape returns
   typing to the original terminal. Unknown keys remain inside the guide.
 - `:` opens commands directly; searching for `help` reaches the help
-  page. `w` searches places. All stay inside the guide. Filtering, ↑/↓ or Ctrl-p/n,
-  Enter and Ctrl-b work in both searches; confirmations name their effect.
+  page. `w` searches places and `a` searches agents. Filtering, ↑/↓ or
+  Ctrl-p/n, Enter and Ctrl-b work in all three searches inside the guide.
+  Confirmations name their effect.
 - On a disposable tab, h/j/k/l select the expected panes; Tab cycles;
   v and - split in the named directions; x followed by n cancels closing.
 - Tabs 1…9 and Shift-1…9 agents match the destinations described here.

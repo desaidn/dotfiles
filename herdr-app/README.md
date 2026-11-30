@@ -62,7 +62,7 @@ All keys below follow `Ctrl-b`; uppercase letters mean Shift.
 | `g` | Stay in navigation mode |
 | `v`, `-` | Split side by side; split above/below |
 | `c`, `p/n`, `1…9` | New, previous/next, or numbered tab |
-| `a`, `Shift-1…9` | Show numbered agents; focus one directly |
+| `a`, `Shift-1…9` | Search agents, or focus one of the first nine directly |
 | `[`, `/` | Scroll and copy; search the terminal |
 | `w` | Search spaces and tabs |
 | `:` | Search commands; search for `help` to show full help |

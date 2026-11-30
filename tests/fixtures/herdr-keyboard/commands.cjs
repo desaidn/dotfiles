@@ -330,6 +330,54 @@ test('Places search selects a named remote settled tab without launching a picke
   forbidExternalPalette();
 });
 
+test('Agent search filters by name, status and terminal address and focuses the selected match', () => {
+  scene.agents = Array.from({ length: 12 }, (_, i) => ({
+    address: `remote/t${i + 1}`, space_name: 'Server', tab_name: 'Workers',
+    pane_name: `Worker ${i + 1}`, title: 'Index build', status: 'working', program: { name: 'Codex' },
+  }));
+  press('a');
+  assert.equal(guide.input.options.placeholder, 'Find an agent…');
+  assert.equal(scene.inputFocus, 1);
+  for (const key of ['1', 'q', 'v']) {
+    const stopped = scene.stopped;
+    press(key);
+    assert.equal(scene.stopped, stopped, 'Search text belongs to native Input');
+  }
+  guide.input.type('1');
+  assert.deepEqual(Array.from(guide.searchRows(), row => row.args.terminal),
+    ['remote/t1', 'remote/t10', 'remote/t11', 'remote/t12']);
+  guide.input.type('SERVER worker index codex working remote/t1');
+  press('n', { control: true }); press('down'); press('p', { control: true });
+  const row = walk(guide.render(cx)).find(node => node.nodeId === 'command-agent-remote/t10');
+  assert.match(text(row), /Worker 10.*working.*remote\/t10/);
+  assert.doesNotMatch(text(row), /Ctrl-b ⇧/);
+  assert.deepEqual(scene.calls, []);
+  guide.input.submit();
+  assert.deepEqual(scene.calls, [['agent.focus', { terminal: 'remote/t10' }]]);
+  assert.equal(scene.closed, 1);
+});
+
+test('Agent search keeps sidebar shortcut numbers when filtered and supports clicking or canceling', () => {
+  scene.agents.unshift({ address: 'remote/t4', space_name: 'Server', tab_name: 'Agent', status: 'blocked', pinned: true });
+  press('a');
+  guide.input.type('missing');
+  guide.input.submit();
+  assert.equal(scene.closed, 0);
+  assert.match(text(guide.render(cx)), /No matching agents/);
+  press('b', { control: true });
+  assert.equal(guide.mode, 'root');
+  press('a');
+  assert.equal(guide.query, '');
+  guide.input.type('editor');
+  const row = walk(guide.render(cx)).find(node => node.nodeId === 'command-agent-term1');
+  assert.match(text(row), /Ctrl-b ⇧2/);
+  row.events.on_click({}, cx);
+  assert.deepEqual(scene.calls, [['agent.focus', { terminal: 'term1' }]]);
+  fresh(); press('a'); guide.input.type('editor'); press('escape');
+  assert.equal(scene.closed, 1);
+  assert.deepEqual(scene.calls, []);
+});
+
 test('Empty context keeps global commands usable and explains unavailable pane actions', () => {
   scene.focus = null; scene.spaces = []; scene.panes = []; scene.terminals = []; scene.agents = [];
   choose('Focus pane right');

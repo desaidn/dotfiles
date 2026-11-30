@@ -192,8 +192,8 @@ test('Unmapped and modified keys never invoke a prefix action', () => {
     assert.equal(scene.calls.length, 0);
   }
 });
-test('Every mode renders, including an empty workspace', () => {
-  for (const mode of ['root', 'navigate', 'agents', 'copy', 'confirm', 'help']) {
+test('Non-search modes render, including an empty workspace', () => {
+  for (const mode of ['root', 'navigate', 'copy', 'confirm', 'help']) {
     const guide = fresh();
     guide.mode = mode;
     guide.render(cx);

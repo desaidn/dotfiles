@@ -37,6 +37,7 @@ const cx = {
 const api = {
   View: class {},
   ...Object.fromEntries(['div', 'v_flex', 'h_flex', 'svg', 'image'].map(kind => [kind, () => element(kind)])),
+  InputState: { new: () => ({ on() {}, focus() {} }) }, Input: { new: () => element('input') },
   ScrollHandle: { new: () => ({ scroll_to_item() {} }) },
   agents: () => scene.agents, terminals: () => scene.terminals, panes: () => scene.panes,
   spaces: () => scene.spaces, focused: () => scene.focus, props: () => scene.props,
@@ -109,8 +110,11 @@ function press(guide, key, shift = false) {
 function dispatch(number, agent, chooser = false) {
   const guide = view(KeyboardGuide);
   scene.calls = [];
-  if (chooser) press(guide, 'a');
-  press(guide, String(number), agent && !chooser);
+  if (chooser) {
+    press(guide, 'a');
+    for (let i = 1; i < number; i++) press(guide, 'down');
+    guide.chooseSearch(cx);
+  } else press(guide, String(number), agent);
   assert.equal(scene.calls.length, 1, `Badge ${number} should dispatch exactly once`);
   return scene.calls[0];
 }
@@ -136,7 +140,7 @@ function checkBadges(tree, kind, expected) {
       ? ['agent.focus', { terminal: target }] : ['tab.select', { id: target }],
     `Visible ${number} must focus the row carrying that badge`);
     if (agent) assert.deepEqual(dispatch(digit, true, true), ['agent.focus', { terminal: target }],
-      `Agent chooser ${digit} must agree with the sidebar`);
+      `Agent picker row ${digit} must agree with the sidebar`);
   }
   assert.deepEqual(actual, expected, 'Visible badge coverage and values');
 }
@@ -192,7 +196,7 @@ test('Tab badges change with the active space and stop at nine', () => {
     other6: '6', other7: '7', other8: '8', other9: '9' });
 });
 
-test('Agent badges and both shortcuts follow status changes in priority row order', () => {
+test('Agent badges, shortcuts and picker rows follow status changes in priority order', () => {
   const idle = addAgent('idle', 'idle');
   const busy = addAgent('busy', 'working');
   const blocked = addAgent('remote/blocked', 'blocked', 's2');
@@ -295,14 +299,16 @@ test('The chooser renders the sidebar order and keeps the empty folded order', (
   sidebar.render(cx);
   let guide = view(KeyboardGuide);
   press(guide, 'a');
-  assert.deepEqual(walk(guide.render(cx)).filter(node => /^agent-(?!key-)/.test(node.nodeId ?? ''))
-    .map(node => node.nodeId), ['agent-blocked', 'agent-idle']);
+  const rows = badges(guide.render(cx), 'command-agent-');
+  assert.deepEqual(rows.map(row => row.nodeId), ['command-agent-blocked', 'command-agent-idle']);
+  assert.match(text(rows[0]), /Ctrl-b ⇧1/);
+  assert.match(text(rows[1]), /Ctrl-b ⇧2/);
   sidebar.folded.add('sec-4'); sidebar.folded.add('sec-1');
   checkBadges(sidebar.render(cx), 'agent', {});
   guide = view(KeyboardGuide);
-  press(guide, 'a'); press(guide, '1');
+  press(guide, 'a'); guide.chooseSearch(cx);
   assert.equal(scene.calls.length, 0);
-  assert.match(guide.message, /No agent 1/);
+  assert.match(text(guide.render(cx)), /No matching agents/);
 });
 
 test('Order publication is stable and the guide ignores stale layouts and removed agents', () => {
@@ -340,7 +346,7 @@ test('An open chooser follows reordering after shared snapshots are published', 
   publish();
   checkBadges(tree, 'agent', { idle: '⇧1', blocked: '⇧2' });
   scene.calls = [];
-  press(guide, '1');
+  guide.chooseSearch(cx);
   assert.deepEqual(scene.calls, [['agent.focus', { terminal: 'idle' }]]);
 });
 

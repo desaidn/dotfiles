@@ -8,6 +8,9 @@ import { agents, spaces, panes, terminals, focused, props, closeOverlay,
 const directions = { h: "left", j: "down", k: "up", l: "right",
   left: "left", down: "down", up: "up", right: "right" };
 const shiftedDigits = "!@#$%^&*(";
+const searchPrompts = {
+  commands: "Find a command…", places: "Find a space or tab…", agents: "Find an agent…",
+};
 
 // Prefer the typed character for punctuation, but retain Shift for letters.
 export function keyName(e) {
@@ -322,7 +325,7 @@ export default class KeyboardGuide extends View {
     else if (["root", "navigate", "agents", "copy", "help", "commands", "places"].includes(command)) this.changeMode(command, cx);
   }
 
-  searching() { return this.mode === "commands" || this.mode === "places"; }
+  searching() { return Object.hasOwn(searchPrompts, this.mode); }
 
   dismiss() {
     this.copyClosed = true;
@@ -371,7 +374,7 @@ export default class KeyboardGuide extends View {
     if (this.searching()) {
       this.query = "";
       this.at = 0;
-      this.input = InputState.new({ placeholder: mode === "places" ? "Find a space or tab…" : "Find a command…" });
+      this.input = InputState.new({ placeholder: searchPrompts[mode] });
       this.input.on("change", (_e, cx) => { this.query = this.input.value(); this.at = 0; cx.notify(); });
       this.input.on("submit", (_e, cx) => this.chooseSearch(cx));
       this.input.focus();
@@ -388,6 +391,18 @@ export default class KeyboardGuide extends View {
         ...space.tabs.map(tab => ({ id: `tab-${tab.id}`, label: `${space.name} / ${tab.name}`,
           group: "Tab", words: space.machine ?? "local", command: "tab.select", args: { id: tab.id }, keys: [] })),
       ]);
+    } else if (this.mode === "agents") {
+      entries = this.agentList().map((agent, i) => {
+        const name = agent.pane_name || agent.title || agent.program?.name || agent.app;
+        return {
+          id: `agent-${agent.address}`,
+          label: [`${agent.space_name} / ${agent.tab_name}`, name].filter(Boolean).join(" · "),
+          group: `${agent.status} · ${agent.address}`,
+          words: [agent.program?.name, agent.app, agent.title].filter(Boolean).join(" "),
+          keys: i < 9 ? [`shift-${i + 1}`] : [],
+          command: "agent.focus", args: { terminal: agent.address },
+        };
+      });
     } else {
       entries = guideCatalogue(ROOT, { commandInfo: commands(), layoutNames: layouts(), themeNames: themes(),
         focus: this.context(), spaces: spaces(), agents: agents(), panes: panes(), terminals: terminals(),
@@ -593,7 +608,7 @@ export default class KeyboardGuide extends View {
     const digit = key.match(/^(shift-)?([1-9])$/);
     if (digit) {
       const index = Number(digit[2]);
-      if (digit[1] || this.mode === "agents") {
+      if (digit[1]) {
         const agent = this.agentList()[index - 1];
         if (agent) return this.execute("agent.focus", { terminal: agent.address });
         return this.hint(`No agent ${index}. The available agents are listed here.`, cx);
@@ -602,7 +617,6 @@ export default class KeyboardGuide extends View {
       if (tab) return this.execute("tab.select", { id: tab.id });
       return this.hint(`No tab ${index} in this space. Press c to create one.`, cx);
     }
-    if (this.mode === "agents") return this.hint("Choose an agent number · Backspace returns · Escape cancels", cx);
     const row = ROOT.flatMap(([, rows]) => rows).find(row => row.keys.includes(key));
     if (row) return this.runAction(row, key, cx);
     const limits = { r: "Herdr app has no keyboard pane-resize command yet. Drag a divider; z toggles zoom.",
@@ -653,7 +667,7 @@ export default class KeyboardGuide extends View {
           .child(div().flex_1().min_w(0).truncate().text_color(this.available(entry) ? t.foreground : t.dim).child(entry.label))
           .child(div().text_color(t.muted).text_size(12).child(entry.group))
           .child(div().text_color(t.accent).text_size(13).child(entry.keys?.length ? `Ctrl-b ${entry.keys.map(k => this.keyLabel(k)).join(" / ")}` : "")) )));
-      if (!rows.length) root.child(div().text_color(t.muted).child("No matching commands or places."));
+      if (!rows.length) root.child(div().text_color(t.muted).child(`No matching ${this.mode}.`));
       root.child(div().text_color(t.muted).child(`↑ / ↓ choose · Enter runs · Ctrl-b returns · Esc closes · ${rows.length} matches`));
     } else if (this.mode === "copy") {
       root.child(div().child("h j k l  move     v / V  select / line     y  copy     Esc  leave"));
@@ -670,11 +684,6 @@ export default class KeyboardGuide extends View {
       root.child(div().text_color(t.muted).child("% stays Shift-5 (agent 5). b stays the TUI sidebar toggle."));
       root.child(div().child("Clipboard and text editing keep their standard keys. Herdr commands start with Ctrl-b."));
       root.child(div().text_color(t.accent).child(":  find any command     Backspace  prefix commands     Esc  close"));
-    } else if (this.mode === "agents") {
-      root.child(div().text_color(t.muted).child("Numbers follow the agent list from top to bottom and update when rows move."));
-      root.child(v_flex().flex_1().min_h(0).overflow_y_scrollbar().children(
-        this.agentList().slice(0, 9).map((a, i) => this.row(action(String(i + 1), `${a.space_name} / ${a.tab_name} · ${a.program?.name ?? a.app ?? a.address} · ${a.status}`, "agent.focus", { terminal: a.address }), t, cx, `agent-${a.address}`))));
-      if (this.agentList().length > 9) root.child(div().text_color(t.muted).child("First nine agents shown. Use g then [ / ] to reach the others."));
     } else if (this.mode === "navigate") {
       root.child(div().text_size(16).child("Move freely. Enter returns to the terminal."));
       root.child(div().child("h j k l / ← →  focus pane      ↑ ↓  previous / next space"));
