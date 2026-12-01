@@ -63,9 +63,12 @@ Do not switch the visible tab or focus unless asked.
 **On the window's machine**, read IDs from `herdr-app ls`, then act on them:
 
 ```sh
+argv=$(jq -cn --args '$ARGS.positional' env "PATH=$PATH" \
+  "EDITOR=${EDITOR:-nvim}" "VISUAL=${VISUAL:-${EDITOR:-nvim}}" \
+  "GIT_EDITOR=${GIT_EDITOR:-${EDITOR:-nvim}}" nvim -c "HunkReview BASE HEAD")
 herdr-app do tab.new --space "$space" --name "review/feature" \
   --folder "$checkout" \
-  --argv "[\"env\", \"PATH=$PATH\", \"nvim\", \"-c\", \"HunkReview BASE HEAD\"]"
+  --argv "$argv"
 herdr-app ls                      # confirm the new tab and its terminal
 ```
 
@@ -76,7 +79,9 @@ own space. Without `herdr.tab`, the app gives it a new tab in that space:
 space=$(hc get "$HC_TERMINAL_ID" --json | jq -r '.labels["herdr.space"]')
 hc run --bg --name review-feature --outlive-parent --no-notify \
   --cwd "$checkout" --label "herdr.space=$space" \
-  -- env "PATH=$PATH" nvim -c "HunkReview BASE HEAD"
+  -- env "PATH=$PATH" "EDITOR=${EDITOR:-nvim}" \
+  "VISUAL=${VISUAL:-${EDITOR:-nvim}}" "GIT_EDITOR=${GIT_EDITOR:-${EDITOR:-nvim}}" \
+  nvim -c "HunkReview BASE HEAD"
 ```
 
 `--outlive-parent` keeps the tab open after your session ends. Names allow
