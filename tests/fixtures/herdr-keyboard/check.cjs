@@ -101,17 +101,16 @@ test('Numbers choose tabs; a missing number explains without dismissing', () => 
   assert.equal(scene.closed, 0);
   assert.match(guide.message, /No tab 9/);
 });
-test('Navigation stays open through several moves and Enter returns', () => {
+test('Retired picker keys stay in the command list', () => {
   const guide = fresh();
-  press(guide, 'g');
-  assert.equal(guide.mode, 'navigate');
-  press(guide, 'up');
-  press(guide, 'k');
-  assert.equal(scene.calls[0][0], 'space.prev');
-  assert.equal(scene.calls[1][1].direction, 'up');
-  assert.equal(scene.closed, 0);
-  press(guide, 'enter');
-  assert.equal(scene.closed, 1);
+  for (const key of ['g', 'w']) {
+    press(guide, key);
+    assert.equal(guide.mode, 'root');
+    assert.match(guide.message, /No command/);
+    assert.equal(scene.closed, 0);
+    assert.deepEqual(scene.calls, []);
+    assert.deepEqual(scene.overlays, []);
+  }
 });
 test('Tab cycles panes within the current tab', () => {
   for (const shift of [false, true]) {
@@ -128,7 +127,7 @@ test('Close confirmation stays attached to its original target', () => {
   assert.equal(scene.calls.length, 0);
   assert.equal(guide.mode, 'confirm');
   scene.focus.pane = 'p2';
-  press(guide, 'enter');
+  press(guide, 'y');
   assert.equal(scene.calls[0][1].pane, 'p1');
 });
 test('Cancel never closes terminal work', () => {
@@ -157,7 +156,8 @@ test('Copy mode opens a compact strip without terminal input', () => {
   const guide = fresh();
   press(guide, '[');
   assert.equal(scene.overlays[0].props.mode, 'copy');
-  assert.ok(scene.overlays[0].height < 180);
+  assert.equal(scene.overlays[0].height, 1);
+  assert.equal(scene.overlays[0].width, 1);
   assert.equal(scene.calls.length, 0);
 });
 // Selection movement and yank cross run()'s asynchronous native boundary.
@@ -193,7 +193,7 @@ test('Unmapped and modified keys never invoke a prefix action', () => {
   }
 });
 test('Non-search modes render, including an empty workspace', () => {
-  for (const mode of ['root', 'navigate', 'copy', 'confirm', 'help']) {
+  for (const mode of ['root', 'copy', 'confirm', 'help']) {
     const guide = fresh();
     guide.mode = mode;
     guide.render(cx);

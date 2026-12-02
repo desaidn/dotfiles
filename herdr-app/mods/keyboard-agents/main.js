@@ -5,8 +5,8 @@
 // Agents in grouped or priority views; parents take their most urgent sub-agent's place.
 
 import { View, div, image, svg } from "gpui-kit";
-import { v_flex, h_flex } from "gpui-base";
-import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, window, layout } from "herdr";
+import { v_flex, h_flex, ScrollHandle } from "gpui-base";
+import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, window, layout, checking, nextCommand } from "herdr";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -85,6 +85,22 @@ function icon(p, size, color) {
 export default class Agents extends View {
   init(_props, cx) {
     if (props()?.sortMenu) return;
+    this.handle = cx.focus_handle();
+    this.scroll = ScrollHandle.new();
+    if (!checking()) cx.spawn(async cx => {
+      for (;;) {
+        const command = await nextCommand();
+        if (command === "browse") {
+          this.origin = focused();
+          this.current = this.origin?.agent ?? this.origin?.terminal;
+          this.handle.focus();
+          cx.notify();
+        } else if (command === "browse-focus" && this.origin) {
+          this.handle.focus();
+          cx.notify();
+        }
+      }
+    });
     this.folded = new Set();
     // Each agent's last state and when it changed (ms), kept across restarts.
     try { this.changed = JSON.parse(localStorage.getItem("changed") ?? "{}"); } catch { this.changed = {}; }
@@ -94,6 +110,34 @@ export default class Agents extends View {
     if (!this.pendingPins.length) localStorage.removeItem("pins");
     this.migratingPins = new Set();
     cx.timer.every(30000, (cx) => cx.notify());
+  }
+
+  browseKey(e, cx) {
+    if (!this.origin) return;
+    cx.stop_propagation();
+    const key = e.key.toLowerCase();
+    if (key === "escape" || key === "enter" || key === "backspace") {
+      const origin = this.origin;
+      this.origin = null;
+      if (key === "enter" && this.order.includes(this.current)) run("agent.focus", { terminal: this.current });
+      else {
+        run("space.select", { id: origin.space });
+        run("tab.select", { id: origin.tab });
+        if (origin.pane) run("pane.focus", { pane: origin.pane });
+      }
+      if (key === "backspace") run("mod.open", { name: "keyboard-guide" });
+      return cx.notify();
+    }
+    const step = { down: 1, j: 1, up: -1, k: -1 }[key];
+    if (!step || !this.order.length) return;
+    const index = this.order.indexOf(this.current);
+    const next = index < 0 ? (step > 0 ? 0 : this.order.length - 1)
+      : (index + step + this.order.length) % this.order.length;
+    this.current = this.order[next];
+    this.scroll.scroll_to_item(this.rowAddresses.indexOf(this.current));
+    run("agent.focus", { terminal: this.current });
+    run("keyboard-agents.browse-focus");
+    cx.notify();
   }
 
   // Stamps agents whose state changed. Done and idle count as one: looking at a
@@ -237,7 +281,8 @@ export default class Agents extends View {
     this.listed = new Map(list.map((a) => [a.address, a.status]));
     const all = terminals();
     this.migratePins(all);
-    const shown = focused()?.agent;
+    const browsing = Boolean(this.origin && this.handle.is_focused());
+    const shown = browsing ? this.current : focused()?.agent;
     const now = Date.now();
     this.track(list, now);
     // A kept sub-agent (one with a pane) is in agents() too: where a tree shows
@@ -282,6 +327,8 @@ export default class Agents extends View {
       order.push(address);
       if (order.length <= 9) entry.number = order.length;
     }
+    this.order = order;
+    this.rowAddresses = entries.map(entry => entry.agent?.address ?? entry.sub?.t?.address);
     setAgentOrder(order);
     const previous = shared("keyboard.agents.order");
     const layoutName = shared("layout");
@@ -340,14 +387,15 @@ export default class Agents extends View {
       const more = detail.get(a.address);
       // An agent on another machine (`vps/t7`) says which.
       const machine = a.address.includes("/") ? a.address.split("/")[0] : null;
+      const highlighted = a.address === shown || (!browsing && a.focused);
       if (collapsed) {
         return h_flex()
           .id(`ag-${a.address}`)
           .h(26)
-          .px(8)
           .flex_none()
           .items_center()
           .gap(4)
+          .when(highlighted, el => el.rounded(8).bg(t.selected))
           .hover((s) => s.bg(t.hover))
           .on_click(() => run("pane.focus", { pane: a.pane }))
           .child(div().flex_1().min_w(0).whitespace_nowrap().text_right()
@@ -387,7 +435,7 @@ export default class Agents extends View {
         .rounded(8)
         .items_center()
         .gap(9)
-        .when(a.focused, (el) => el.bg(t.selected))
+        .when(highlighted, el => el.bg(t.selected))
         .cursor_pointer()
         .hover((s) => s.bg(t.hover))
         .on_hover((on, cx) => {
@@ -444,24 +492,25 @@ export default class Agents extends View {
       : entry.sub ? this.subRow(t, entry.sub, shown, byPriority, entry.number)
       : row(entry.agent, entry.subs, entry.number));
 
-    return v_flex()
-      .size_full()
-      .min_h(0)
-      .bg(t.chrome)
-      .border_t(1)
-      .border_color(t.border)
+    const heading = (label, color) => h_flex()
+      .px(16).h(41).pt(14).pb(5).flex_none().items_center().justify_between()
+      .child(div().text_size(11.5).font_medium().text_color(color).child(label));
+
+    // GPUI can repaint a cached mod when focus moves. Hide both accents in
+    // that paint, even if the guide received Escape and the sidebar did not.
+    const focusLayer = div().id("agents-focus").absolute().inset_0().track_focus(this.handle)
+      .opacity(0).focus(el => el.opacity(1))
+      .child(v_flex().id("agents-focus-ring").size_full().relative()
+        .opacity(this.origin ? 1 : 0).transition("opacity", { duration: 160, easing: "ease-out" })
+        .child(div().absolute().inset_0().rounded(10).border(1).border_color(t.accent))
+        .when(!collapsed, el => el.child(heading("Agents   ↑ ↓", t.accent))));
+
+    const panel = v_flex().flex_1().min_h(0).relative()
+      .on_key_down((e, cx) => this.browseKey(e, cx))
       .text_size(13)
       .when(!collapsed, (el) =>
         el.child(
-          h_flex()
-            .px(16)
-            .h(41)
-            .pt(14)
-            .pb(5)
-            .flex_none()
-            .items_center()
-            .justify_between()
-            .child(div().text_size(11.5).font_medium().text_color(t.dim).child("Agents"))
+          heading("Agents", t.dim)
             .child(
               div()
                 .id("ag-sort")
@@ -474,10 +523,11 @@ export default class Agents extends View {
             ),
         ),
       )
+      .child(focusLayer)
       .when(list.length === 0 && !collapsed, (el) =>
         el.child(div().px(12).text_size(12).text_color(t.dim).child("No agent status yet. Agents show up here when they report their status. Older versions and agents inside tmux may not.")),
       )
-      .child(v_flex().id("ag-list").flex_1().min_h(0).px(collapsed ? 0 : 8).overflow_y_scrollbar().mode("always").children(rows))
+      .child(v_flex().id("ag-list").flex_1().min_h(0).px(collapsed ? 0 : 8).overflow_y_scrollbar().mode("always").track_scroll(this.scroll).children(rows))
       .when(collapsed, (el) =>
         el.child(
           h_flex()
@@ -495,5 +545,6 @@ export default class Agents extends View {
             ),
         ),
       );
+    return v_flex().size_full().min_h(0).bg(t.chrome).border_t(1).border_color(t.border).p(8).child(panel);
   }
 }

@@ -19,7 +19,7 @@ command references.
 
 Link only `settings.json`, `themes/terminal.json`, `keys.json`,
 `layouts/keyboard.{json,svg}`, and `main.js` / `mod.json` in each of
-`mods/keyboard-guide/`, `mods/keyboard-tabs/`, `mods/keyboard-agents/`, and
+`mods/keyboard-guide/`, `mods/keyboard-tabs/`, `mods/keyboard-spaces/`, `mods/keyboard-agents/`, and
 `mods/keyboard-status/`.
 The app home, `themes/`, `layouts/`, `mods/`, and those mod folders must remain
 real directories. Herdr owns generated
@@ -37,10 +37,11 @@ types and command inventory, and theme colors rather than a separate palette.
 Keep rendering event-driven rather than polling, and use `cx` only within
 its callback.
 
-The `keyboard` layout and numbered tab/agent panels are personal clones of
-Herdr 0.1.16. Keep changes to the cloned panels limited to shortcut badges
-and routing the status bar's Commands button to the guide;
-reconcile upstream changes deliberately. Badges must match the guide's
+The `keyboard` layout, numbered tab/agent panels and status bar are personal
+clones of Herdr 0.1.16. The Spaces panel comes from 0.1.18. Keep the native
+rows, menus and scrolling when adding keyboard browsing. Spaces and Agents
+use the same inset and show their outline only while holding keyboard focus.
+Reconcile upstream changes deliberately. Badges must match the guide's
 targets: non-settled tabs from left to right, and selectable agent rows from
 top to bottom, limited to nine. Agent numbers follow sorting, pins, nesting
 and folding; hidden rows and repeated child rows consume no number. The
@@ -60,9 +61,8 @@ Herdr's `run()` queues mutations; getters read published snapshots. Copy mode
 serializes key intents and sends a private command back through the same FIFO
 queue before reading selection endpoints. Keep this acknowledgement boundary:
 immediate read-after-run tests hid the original broken movement. Capture the
-terminal before opening the copy strip; cancellation discards queued input.
-Keep the copy strip a popup so native Escape and outside-click dismissal own
-its lifetime, centered like the main guide. A floating window can lose keyboard
+terminal before entering copy mode; cancellation discards queued input.
+Use an empty keyboard receiver with native popup dismissal for Escape and outside clicks. A floating window can lose keyboard
 focus without closing.
 
 Preserve custom files, foreign links, and redirected mod directories.
@@ -73,11 +73,12 @@ Run `bash tests/herdr_keyboard_test.sh` for the guide's keyboard behavior and
 agreement between visible badges and shortcut destinations.
 The shell runner uses Node (owned by Mise) for a focused JavaScript fixture
 with app API doubles; it does not send keys to a running terminal. Also run
-native API/render checks on all four managed mods:
+native API/render checks on all five managed mods:
 
 ```sh
 herdr-app check herdr-app/mods/keyboard-guide
 herdr-app check herdr-app/mods/keyboard-tabs
+herdr-app check herdr-app/mods/keyboard-spaces
 herdr-app check herdr-app/mods/keyboard-agents
 herdr-app check herdr-app/mods/keyboard-status
 ```

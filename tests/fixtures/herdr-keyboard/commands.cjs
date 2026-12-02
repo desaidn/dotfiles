@@ -55,6 +55,7 @@ app.zoom_in app.zoom_out app.zoom_reset app.update app.quit app.hide app.hide_ot
 window.close window.minimize window.maximize`.split(/\s+/);
 const api = {
   View: class {}, div: element, v_flex: element, h_flex: element,
+  ScrollHandle: { new: () => ({ scroll_to_item(index) { scene.previewRow = index; }, release() {} }) },
   InputState: { new: options => new NativeInput(options) }, Input: { new: () => element() },
   agents: () => scene.agents, spaces: () => scene.spaces, panes: () => scene.panes,
   terminals: () => scene.terminals, focused: () => clone(scene.focus),
@@ -144,7 +145,7 @@ test('Question mark no longer opens command search or help', () => {
   }
 });
 
-test('Help and places remain available inside the guide', () => {
+test('Help stays inside the guide', () => {
   press(':');
   choose('More keys & app limits', 'help');
   assert.equal(guide.mode, 'help');
@@ -152,8 +153,7 @@ test('Help and places remain available inside the guide', () => {
   press(':');
   assert.equal(guide.mode, 'commands');
   press('backspace');
-  press('w');
-  assert.equal(guide.mode, 'places');
+  assert.equal(guide.mode, 'root');
   assert.equal(scene.closed, 0);
   assert.deepEqual(scene.calls, []);
   assert.deepEqual(scene.overlays, []);
@@ -219,7 +219,7 @@ test('Search back navigation respects editable text and Escape closes without ac
   assert.equal(guide.mode, 'root');
   assert.equal(scene.closed, 0);
   search('zoom'); press('b', { control: true });
-  assert.equal(guide.mode, 'root');
+  assert.equal(guide.mode, 'commands');
   search('zoom'); press('escape');
   assert.equal(scene.closed, 1);
   assert.deepEqual(scene.calls, []);
@@ -247,13 +247,14 @@ test('Prefix q and command search ask before quitting Herdr', () => {
   assert.equal(scene.closed, 1);
   assert.deepEqual(scene.calls, []);
 
-  fresh(); press('q'); press('y');
+  fresh(); press('q'); press('n'); press('enter'); assert.deepEqual(scene.calls, []);
+  assert.equal(guide.mode, 'confirm'); press('y');
   assert.deepEqual(scene.calls, [['app.quit', {}]]);
 
   fresh(); choose('Quit Herdr…', 'exit');
   assert.equal(guide.mode, 'confirm');
   assert.deepEqual(scene.calls, []);
-  press('enter');
+  press('y');
   assert.deepEqual(scene.calls, [['app.quit', {}]]);
 });
 
@@ -263,7 +264,7 @@ test('Generic confirmations preserve the selected command and its captured argum
   assert.match(text(guide.render(cx)), /terminal and its sub-agents/);
   assert.deepEqual(scene.calls, []);
   scene.focus = { space: 'changed-space', tab: 'changed-tab', pane: 'changed-pane', terminal: 'changed-terminal' };
-  press('enter');
+  press('y');
   assert.deepEqual(scene.calls, [['terminal.kill', { terminal: 'term1' }]]);
   fresh(); choose('Restore the default screen and keys…');
   assert.match(text(guide.render(cx)), /layout and keys aside/);
@@ -271,12 +272,12 @@ test('Generic confirmations preserve the selected command and its captured argum
   press('y');
   assert.deepEqual(scene.calls, [['app.reset', {}]], 'App commands must not inherit a space ID');
   fresh(); choose('Close tab…');
-  scene.focus.tab = 'changed'; press('enter');
+  scene.focus.tab = 'changed'; press('y');
   assert.deepEqual(scene.calls, [['tab.close', { id: 't1', confirmed: true }]]);
 });
 
 test('Canceling any generic confirmation never executes its pending command', () => {
-  for (const key of ['n', 'backspace', 'escape']) {
+  for (const key of ['backspace', 'escape']) {
     fresh(); choose('Stop current terminal…'); press(key);
     assert.deepEqual(scene.calls, []);
     assert.equal(key === 'escape' ? scene.closed : guide.mode, key === 'escape' ? 1 : 'root');
@@ -321,11 +322,13 @@ test('Catalogue filters no-op and missing commands while admitting safe new meta
   forbidExternalPalette();
 });
 
-test('Places search selects a named remote settled tab without launching a picker', () => {
-  press('w'); guide.input.type('server logs');
-  assert.equal(guide.searchRows().length, 1);
-  guide.input.submit();
-  assert.deepEqual(scene.calls, [['tab.select', { id: 'remote/t3' }]]);
+test('Settings opens from command search and the retired pickers are absent', () => {
+  const root = walk(guide.render(cx)).map(node => node.nodeId);
+  assert.ok(root.includes('action-s'));
+  assert.ok(!root.includes('action-g') && !root.includes('action-w'));
+  assert.ok(!search().some(row => ['places', 'navigate'].includes(row.mode)));
+  choose('Settings…');
+  assert.deepEqual(scene.calls, [['app.settings', {}]]);
   assert.deepEqual(scene.overlays, []);
   forbidExternalPalette();
 });
@@ -349,7 +352,9 @@ test('Agent search filters by name, status and terminal address and focuses the 
   guide.input.type('SERVER worker index codex working remote/t1');
   press('n', { control: true }); press('down'); press('p', { control: true });
   const row = walk(guide.render(cx)).find(node => node.nodeId === 'command-agent-remote/t10');
-  assert.match(text(row), /Worker 10.*working.*remote\/t10/);
+  assert.match(text(row), /Worker 10.*working/);
+  const details = walk(guide.render(cx)).find(node => node.nodeId === "agent-details");
+  assert.match(text(details), /codex.*remote.*Server.*Workers.*remote\/t10/i);
   assert.doesNotMatch(text(row), /Ctrl-b ⇧/);
   assert.deepEqual(scene.calls, []);
   guide.input.submit();
@@ -364,7 +369,7 @@ test('Agent search keeps sidebar shortcut numbers when filtered and supports cli
   guide.input.submit();
   assert.equal(scene.closed, 0);
   assert.match(text(guide.render(cx)), /No matching agents/);
-  press('b', { control: true });
+  walk(guide.render(cx)).find(node => node.nodeId === "guide-backspace").events.on_click({}, cx);
   assert.equal(guide.mode, 'root');
   press('a');
   assert.equal(guide.query, '');
@@ -431,6 +436,23 @@ async function asyncTest(name, fn) {
   console.log(`ok ${++count} - ${name}`);
 }
 async function checkWorktreeRemoval() {
+  await asyncTest('Dwell switches to the highlighted agent and Escape restores the original pane', async () => {
+    fresh(); press('a'); api.checking = () => false;
+    const timers = [];
+    cx.timer = { after(ms, fire) {
+      assert.equal(ms, 1000);
+      timers.push(fire); return { cancel() {} };
+    } };
+    guide.render(cx);
+    scene.agents.push({ address: 'remote/t4', tab_name: 'Build', status: 'working' });
+    press('down'); guide.render(cx);
+    timers[0](); assert.deepEqual(scene.calls, []);
+    timers[1]();
+    assert.deepEqual(scene.calls, [['agent.focus', { terminal: 'remote/t4' }], ['keyboard-guide.agent-preview-focus', {}]]);
+    press('escape');
+    assert.deepEqual(scene.calls.slice(2), [['space.select', { id: 's1' }], ['tab.select', { id: 't1' }], ['pane.focus', { pane: 'p1' }]]);
+    api.checking = () => true;
+  });
   await asyncTest('Main-checkout removal reports a limit without opening a native removal dialog', async () => {
     scene.focus.cwd = '/repo/src';
     choose('Remove worktree…');

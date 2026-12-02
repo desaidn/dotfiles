@@ -11,6 +11,7 @@ destination="$1"
 package_files=(
     mods/keyboard-guide/main.js mods/keyboard-guide/mod.json
     mods/keyboard-tabs/main.js mods/keyboard-tabs/mod.json
+    mods/keyboard-spaces/main.js mods/keyboard-spaces/mod.json
     mods/keyboard-agents/main.js mods/keyboard-agents/mod.json
     mods/keyboard-status/main.js mods/keyboard-status/mod.json
     layouts/keyboard.json layouts/keyboard.svg

@@ -59,13 +59,12 @@ All keys below follow `Ctrl-b`; uppercase letters mean Shift.
 | Keys | Action |
 | --- | --- |
 | `h j k l`, `Tab` / `Shift-Tab` | Focus left/down/up/right; cycle panes |
-| `g` | Stay in navigation mode |
 | `v`, `-` | Split side by side; split above/below |
 | `c`, `p/n`, `1…9` | New, previous/next, or numbered tab |
-| `a`, `Shift-1…9` | Search agents, or focus one of the first nine directly |
+| `s` | Focus Spaces. ↑/↓ or k/j browse, Enter stays, Esc returns |
+| `a`, `Shift-1…9` | Cycle sidebar agents with ↑/↓ or j/k, or focus one of the first nine directly |
 | `[`, `/` | Scroll and copy; search the terminal |
-| `w` | Search spaces and tabs |
-| `:` | Search commands; search for `help` to show full help |
+| `:` | Search commands, including `settings` and `help` |
 | `q` | Quit Herdr after confirmation. Terminal programs keep running. |
 | `Ctrl-b` again | Send a literal Ctrl-b to the focused terminal |
 

@@ -94,6 +94,8 @@ HERDR_APP_FILES=(
     mods/keyboard-guide/main.js
     mods/keyboard-tabs/mod.json
     mods/keyboard-tabs/main.js
+    mods/keyboard-spaces/mod.json
+    mods/keyboard-spaces/main.js
     mods/keyboard-agents/mod.json
     mods/keyboard-agents/main.js
     mods/keyboard-status/mod.json
@@ -945,6 +947,7 @@ preflight_herdr_app_directory() {
     for directory in "$HERDR_APP_DIRECTORY" "$HERDR_APP_DIRECTORY/themes" \
         "$HERDR_APP_DIRECTORY/layouts" "$HERDR_APP_DIRECTORY/mods" \
         "$HERDR_APP_DIRECTORY/mods/keyboard-guide" "$HERDR_APP_DIRECTORY/mods/keyboard-tabs" \
+        "$HERDR_APP_DIRECTORY/mods/keyboard-spaces" \
         "$HERDR_APP_DIRECTORY/mods/keyboard-agents" "$HERDR_APP_DIRECTORY/mods/keyboard-status"
     do
         validate_agent_directory "$directory" HERDR_APP_HOME
@@ -992,6 +995,7 @@ link_herdr_app_configs() {
     local file
     mkdir -p "$HERDR_APP_DIRECTORY/themes" "$HERDR_APP_DIRECTORY/layouts" \
         "$HERDR_APP_DIRECTORY/mods/keyboard-guide" "$HERDR_APP_DIRECTORY/mods/keyboard-tabs" \
+        "$HERDR_APP_DIRECTORY/mods/keyboard-spaces" \
         "$HERDR_APP_DIRECTORY/mods/keyboard-agents" "$HERDR_APP_DIRECTORY/mods/keyboard-status"
     for file in "${HERDR_APP_FILES[@]}"; do
         link "herdr-app/$file" "$HERDR_APP_DIRECTORY/$file"

@@ -3,13 +3,14 @@
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { agents, spaces, panes, terminals, focused, props, closeOverlay,
-  openOverlay, run, theme, hc, exec, checking, nextCommand, commands, layouts, themes, shared, settings } from "herdr";
+  openOverlay, run, theme, hc, exec, checking, nextCommand, commands, layouts, themes, shared } from "herdr";
 
 const directions = { h: "left", j: "down", k: "up", l: "right",
   left: "left", down: "down", up: "up", right: "right" };
+const agentPanel = { width: 500, height: 320 };
 const shiftedDigits = "!@#$%^&*(";
 const searchPrompts = {
-  commands: "Find a command…", places: "Find a space or tab…", agents: "Find an agent…",
+  commands: "Find a command…", agents: "Find an agent…",
 };
 
 // Prefer the typed character for punctuation, but retain Shift for letters.
@@ -35,17 +36,16 @@ const action = (keys, label, command, args = {}, needs = "", confirm = false) =>
   ({ keys: keys.split(" "), label, command, args, needs, confirm });
 const mode = (key, label, mode) => ({ keys: [key], label, mode });
 const ROOT = [
-  ["MOVE", [mode("g", "Navigate →", "navigate"),
+  ["MOVE", [mode("s", "Choose space →", "spaces"),
     action("h j k l", "Focus pane ← ↓ ↑ →", "direction", {}, "pane"),
     action("tab shift-tab", "Next / previous pane", "cycle", {}, "pane"),
     action("p n", "Previous / next tab", "tab-step", {}, "tab"),
-    mode("w", "Find space or tab…", "places"),
     mode("a", "Choose agent →", "agents")]],
-  ["PANES", [action("v", "Split side by side", "pane.split", { direction: "right" }, "pane"),
-    action('- "', "Split above / below", "pane.split", { direction: "down" }, "pane"),
+  ["PANES", [action("v", "Split vertically", "pane.split", { direction: "right" }, "pane"),
+    action('- "', "Split horizontally", "pane.split", { direction: "down" }, "pane"),
     action("z", "Zoom / restore pane", "pane.zoom", {}, "pane"),
     action("x", "Close pane…", "pane.close", {}, "pane", true),
-    mode("[", "Scroll & copy →", "copy"),
+    mode("[", "Scroll & copy", "copy"),
     action("/", "Search terminal…", "terminal.search", {}, "terminal")]],
   ["TABS / SPACES", [action("c", "New tab", "tab.new"),
     action("shift-t", "Rename tab…", "tab.rename", {}, "tab"),
@@ -54,7 +54,6 @@ const ROOT = [
     action("shift-w", "Rename space…", "space.rename", {}, "space"),
     action("shift-d", "Close space…", "space.close", {}, "space", true)]],
   ["WORKSPACE", [action("b", "Toggle sidebar", "layout.toggle", { id: "sidebar" }),
-    action("s", "Settings…", "app.settings"),
     mode(":", "Find any command…", "commands"),
     action("shift-g", "New worktree…", "worktree", {}, "space"),
     { keys: ["q"], label: "Quit Herdr…", command: "app.quit", words: "app exit keep terminals",
@@ -94,12 +93,7 @@ function guideCatalogue(rootGroups, snapshot) {
   // silently execute the first key in "h j k l" or "p n".
   for (const [group, rows] of rootGroups) for (const row of rows) {
     const base = { ...row, group, label: row.label.replace(/\s*→$/, ""), root: row };
-    if (row.command === "app.palette" || row.command === "app.help"
-      || (row.command === "mod.open" && row.args?.name === "picker")) {
-      const mode = row.command === "app.palette" ? "commands" : row.command === "app.help" ? "help" : "places";
-      add({ ...base, command: undefined, mode, root: undefined,
-        label: mode === "commands" ? "Find a command" : mode === "help" ? "Keyboard help" : "Find a space or tab" });
-    } else if (row.command === "direction") {
+    if (row.command === "direction") {
       for (const [key, direction] of [["h", "left"], ["j", "down"], ["k", "up"], ["l", "right"]]) {
         add({ ...base, command: "pane.go", args: { direction }, keys: [key], key,
           label: `Focus pane ${direction}` });
@@ -136,6 +130,7 @@ function guideCatalogue(rootGroups, snapshot) {
     ["terminal.select_all", {}, "Terminal", "Select all terminal text", "screen scrollback"],
     ["terminal.clear_selection", {}, "Terminal", "Clear selection"],
     ["agent.next", {}, "Agent", "Next agent"], ["agent.prev", {}, "Agent", "Previous agent"],
+    ["app.settings", {}, "App", "Settings…", "preferences"],
     ["app.welcome", {}, "App", "Welcome", "intro start onboarding"],
     ["app.whats_new", {}, "App", "What's new", "release news"],
     ["app.feedback", {}, "App", "Send feedback…", "report problem suggestion"],
@@ -309,7 +304,7 @@ export default class KeyboardGuide extends View {
         if (!selection) {
           this.copyQueue = [];
           this.copyBusy = false;
-          return this.hint("Selection is no longer available. Escape returns.", cx);
+          return this.hint("Selection is no longer available. Escape closes the guide.", cx);
         }
         if (!this.selecting) run("terminal.select", { terminal: this.target.terminal, at: selection.end });
         run(`keyboard-guide.${this.copyToken}-ready`);
@@ -320,20 +315,23 @@ export default class KeyboardGuide extends View {
       }
       return;
     }
-    if (command === "focus") this.searching() ? this.input?.focus() : this.handle.focus();
+    if (command === "agent-preview-focus" && this.mode === "agents" && !this.copyClosed) this.input?.focus();
+    else if (command === "focus") this.searching() ? this.input?.focus() : this.handle.focus();
     else if (command === "close") this.dismiss();
-    else if (["root", "navigate", "agents", "copy", "help", "commands", "places"].includes(command)) this.changeMode(command, cx);
+    else if (["root", "spaces", "agents", "copy", "help", "commands"].includes(command)) this.changeMode(command, cx);
   }
 
   searching() { return Object.hasOwn(searchPrompts, this.mode); }
 
   dismiss() {
+    this.endAgentPreview();
     this.copyClosed = true;
     this.copyQueue = [];
     closeOverlay(props().overlay);
   }
 
   close() {
+    this.endAgentPreview();
     this.copyClosed = true;
     this.copyQueue = [];
     if (this.mode === "copy" && terminals().some(t => t.address === this.target?.terminal && t.state === "live")) {
@@ -357,17 +355,33 @@ export default class KeyboardGuide extends View {
   }
 
   changeMode(mode, cx) {
+    this.endAgentPreview();
     this.message = "";
+    if ((mode === "spaces" || mode === "agents") && shared("layout") === "keyboard" && !checking()) {
+      this.dismiss();
+      run("layout.show", { id: "sidebar" });
+      run(`keyboard-${mode}.browse`);
+      return;
+    }
+    if (mode === "spaces") return this.hint("Choose the keyboard layout to browse the Spaces panel.", cx);
+    if (mode === "agents" && !props()?.agentSwitcher && !checking()) {
+      this.dismiss();
+      openOverlay({ mod: "keyboard-guide", props: { mode: "agents", agentSwitcher: true },
+        kind: "popup", width: 400, height: 310, at: { x: 16, y: 48 } });
+      return;
+    }
+    if (mode === "root" && props()?.agentSwitcher) {
+      this.dismiss();
+      run("mod.open", { name: "keyboard-guide" });
+      return;
+    }
     if (mode === "copy") {
       const target = focused();
       if (!target?.terminal) return this.hint("Focus a terminal before entering copy mode.", cx);
-      // A popup keeps copy keys and native Escape together. A floating window
-      // can lose keyboard focus while remaining stuck over the terminal.
-      const viewport = globalThis.window.viewport_size();
-      const zoom = Number(settings().zoom) || 1;
+      // The empty popup receives copy keys and owns native Escape/outside-click dismissal.
       this.dismiss();
       openOverlay({ mod: "keyboard-guide", props: { mode: "copy", target }, kind: "popup",
-        width: 760, height: 146, at: "top", offset: Math.max(8, (viewport.height / zoom - 146) / 2) });
+        width: 1, height: 1, at: "top", offset: 0 });
       return;
     }
     this.mode = mode;
@@ -384,18 +398,11 @@ export default class KeyboardGuide extends View {
 
   searchRows() {
     let entries;
-    if (this.mode === "places") {
-      entries = spaces().flatMap(space => [
-        { id: `space-${space.id}`, label: space.name, group: "Space", words: space.machine ?? "local",
-          command: "space.select", args: { id: space.id }, keys: [] },
-        ...space.tabs.map(tab => ({ id: `tab-${tab.id}`, label: `${space.name} / ${tab.name}`,
-          group: "Tab", words: space.machine ?? "local", command: "tab.select", args: { id: tab.id }, keys: [] })),
-      ]);
-    } else if (this.mode === "agents") {
+    if (this.mode === "agents") {
       entries = this.agentList().map((agent, i) => {
         const name = agent.pane_name || agent.title || agent.program?.name || agent.app;
         return {
-          id: `agent-${agent.address}`,
+          id: `agent-${agent.address}`, agent,
           label: [`${agent.space_name} / ${agent.tab_name}`, name].filter(Boolean).join(" · "),
           group: `${agent.status} · ${agent.address}`,
           words: [agent.program?.name, agent.app, agent.title].filter(Boolean).join(" "),
@@ -414,6 +421,7 @@ export default class KeyboardGuide extends View {
 
   chooseSearch(cx, entry = this.searchRows()[this.at]) {
     if (!entry) return;
+    if (entry.agent) this.previewOrigin = null;
     if (entry.root) return this.runAction(entry.root, entry.key, cx);
     this.runAction(entry, entry.key, cx);
   }
@@ -424,7 +432,7 @@ export default class KeyboardGuide extends View {
       cx.stop_propagation();
       return this.dismiss();
     }
-    if (key === "ctrl-b" || (key === "backspace" && !this.query)) {
+    if (key === "backspace" && !this.query) {
       cx.stop_propagation();
       return this.changeMode("root", cx);
     }
@@ -461,7 +469,7 @@ export default class KeyboardGuide extends View {
     }
     if (row.command === "direction") return this.execute("pane.go", { direction: directions[key] });
     if (row.command === "tab-step") return this.execute(key === "p" ? "tab.prev" : "tab.next");
-    if (row.command === "cycle") return this.cycle(key === "shift-tab" ? -1 : 1, false, cx);
+    if (row.command === "cycle") return this.cycle(key === "shift-tab" ? -1 : 1, cx);
     if (row.command === "worktree") {
       const f = focused();
       this.dismiss();
@@ -502,26 +510,24 @@ export default class KeyboardGuide extends View {
     run(command, args);
   }
 
-  cycle(by, stay, cx) {
+  cycle(by, cx) {
     const f = focused();
     const list = panes().filter(p => p.tab === f?.tab);
     const at = list.findIndex(p => p.pane === f?.pane);
     if (!list.length || at < 0) return this.hint("Focus a pane to cycle through this tab.", cx);
-    if (!stay) this.dismiss();
-    run("pane.focus", { pane: list[(at + by + list.length) % list.length].pane });
-    if (stay) { this.handle.focus(); cx.notify(); }
+    this.execute("pane.focus", { pane: list[(at + by + list.length) % list.length].pane });
   }
 
   copyKey(key, cx) {
     const terminal = this.target?.terminal;
-    if (key === "escape" || key === "q" || key === "ctrl-c" || key === "backspace") {
+    if (key === "escape" || key === "ctrl-c" || key === "backspace") {
       if (terminal) run("terminal.clear_selection", { terminal });
       this.dismiss();
       if (key === "backspace") run("mod.open", { name: "keyboard-guide" });
       return;
     }
     if (!terminal || !terminals().some(t => t.address === terminal && t.state === "live")) {
-      return this.hint("That terminal is no longer available. Escape returns.", cx);
+      return this.hint("That terminal is no longer available. Escape closes the guide.", cx);
     }
     if (this.copyClosed) return;
     this.copyQueue.push(key);
@@ -534,7 +540,7 @@ export default class KeyboardGuide extends View {
     const terminal = this.target?.terminal;
     if (!terminals().some(t => t.address === terminal && t.state === "live")) {
       this.copyQueue = [];
-      return this.hint("That terminal is no longer available. Escape returns.", cx);
+      return this.hint("That terminal is no longer available. Escape closes the guide.", cx);
     }
     const selection = terminals().find(t => t.address === terminal)?.selection;
     if (key === "y" || key === "enter") {
@@ -570,10 +576,13 @@ export default class KeyboardGuide extends View {
   key(e, cx) {
     if (this.searching()) return this.searchKey(e, cx);
     cx.stop_propagation();
-    const key = keyName(e);
+    return this.dispatch(keyName(e), cx);
+  }
+
+  dispatch(key, cx) {
     if (this.mode === "copy") return this.copyKey(key, cx);
     if (key === "escape" || key === "ctrl-c") return this.dismiss();
-    if (key === "ctrl-b") {
+    if (key === "ctrl-b" && this.mode === "root") {
       const terminal = focused()?.terminal;
       if (!terminal || checking()) return this.dismiss();
       // Forward only the explicitly requested literal prefix to this terminal.
@@ -588,22 +597,12 @@ export default class KeyboardGuide extends View {
     }
     if (key === "backspace") return this.changeMode("root", cx);
     if (this.mode === "confirm") {
-      if (key === "enter" || key === "y") return this.runAction(this.pending, key, cx);
-      if (key === "n") return this.changeMode("root", cx);
-      return this.hint("Enter confirms · n goes back · Escape cancels", cx);
+      if (key === "y") return this.runAction(this.pending, key, cx);
+      return;
     }
     if (this.mode === "help") {
       if (key === ":") return this.changeMode("commands", cx);
-      return this.changeMode("root", cx);
-    }
-    if (this.mode === "navigate") {
-      if (key === "enter" || key === "g") return this.dismiss();
-      if (key === "tab" || key === "shift-tab") return this.cycle(key === "tab" ? 1 : -1, true, cx);
-      const command = key === "up" ? ["space.prev"] : key === "down" ? ["space.next"]
-        : directions[key] ? ["pane.go", { direction: directions[key] }]
-        : key === "p" ? ["tab.prev"] : key === "n" ? ["tab.next"]
-        : key === "[" ? ["agent.prev"] : key === "]" ? ["agent.next"] : null;
-      if (command) { run(command[0], command[1] ?? {}); this.handle.focus(); return cx.notify(); }
+      return;
     }
     const digit = key.match(/^(shift-)?([1-9])$/);
     if (digit) {
@@ -624,7 +623,7 @@ export default class KeyboardGuide extends View {
       e: "Editing scrollback is not exposed by Herdr app. [ opens keyboard copy; / searches.",
       "shift-r": "Herdr app reloads personal files automatically when saved.",
       o: "Use a to choose an agent, including those waiting for you." };
-    this.hint(limits[key] ?? `No command for ${e.keystroke || e.key}. Choose a key shown below.`, cx);
+    this.hint(limits[key] ?? `No command for ${key}. Choose a key shown below.`, cx);
   }
 
   keyLabel(key) {
@@ -632,50 +631,114 @@ export default class KeyboardGuide extends View {
       .replace("tab", "Tab").replace("escape", "Esc");
   }
 
-  row(row, t, cx, id) {
-    const enabled = this.available(row);
-    return h_flex().id(id).h(22).gap(9).items_center().cursor_pointer()
-      .hover(s => s.bg(t.hover)).on_click((_e, cx) => this.runAction(row, row.keys[0], cx))
-      .child(div().w(76).flex_none().text_color(enabled ? t.accent : t.dim)
-        .child(row.keys.map(k => this.keyLabel(k)).join(" ")))
-      .child(div().text_color(enabled ? t.foreground : t.dim).truncate().child(row.label));
+  keycap(label, t, enabled = true) {
+    return div().px(7).py(2).rounded(4).bg(t.chrome).border(1).border_color(t.border)
+      .font_semibold().text_size(13).text_color(enabled ? t.accent : t.dim).child(label);
+  }
+
+  actionRow(id, label, shortcut, onClick, t, enabled = true) {
+    return h_flex().id(id).h(32).px(8).gap(10).items_center().rounded(5).cursor_pointer()
+      .hover(s => s.bg(t.hover)).on_click((_e, cx) => onClick(cx))
+      .child(this.keycap(shortcut, t, enabled))
+      .child(div().min_w(0).truncate().text_color(enabled ? t.foreground : t.dim).child(label));
+  }
+
+  clearPreview() {
+    this.preview?.timer?.cancel();
+
+    this.preview = null;
+  }
+
+  endAgentPreview() {
+    this.clearPreview();
+    const origin = this.previewOrigin;
+    this.previewOrigin = null;
+    if (!origin) return;
+    run("space.select", { id: origin.space });
+    run("tab.select", { id: origin.tab });
+    if (origin.pane) run("pane.focus", { pane: origin.pane });
+  }
+
+  schedulePreview(address, cx) {
+    if (this.preview?.address === address || checking()) return;
+    this.clearPreview();
+    if (!address) return this.endAgentPreview();
+    const preview = { address };
+    this.preview = preview;
+    preview.timer = cx.timer.after(1000, () => {
+      if (this.preview !== preview || this.searchRows()[this.at]?.agent?.address !== address) return;
+      preview.timer = null;
+      this.previewOrigin ??= focused();
+      if (!this.previewOrigin) return;
+      run("agent.focus", { terminal: address });
+      run("keyboard-guide.agent-preview-focus");
+    });
+  }
+
+  agentDetails(agent, t) {
+    const machine = spaces().find(space => space.id === agent.space)?.machine
+      || (agent.address.includes("/") ? agent.address.split("/")[0] : "This computer");
+    const blocked = agent.status === "blocked";
+    const fields = [["Program", agent.program?.name || agent.app], ["Machine", machine],
+      ["Space", agent.space_name], ["Tab", agent.tab_name], ["Terminal", agent.address]];
+    const content = v_flex().id("agent-content").flex_1().min_h(0).p(8).bg(t.background).overflow_hidden();
+    content.gap(10).children(fields.filter(([, value]) => value).map(([label, value]) =>
+      h_flex().gap(8).child(div().w(84).flex_none().truncate().text_color(t.muted).child(label))
+        .child(div().min_w(0).truncate().child(value))));
+    return v_flex().id("agent-details").relative().w(agentPanel.width).h_full().flex_none().p(16).gap(10).bg(t.chrome)
+      .child(div().absolute().top(0).left(0).size(12).border_t(2).border_l(2).border_color(t.accent))
+      .child(div().absolute().bottom(0).right(0).size(12).border_b(2).border_r(2).border_color(t.accent))
+      .child(h_flex().items_center().gap(8)
+        .child(div().flex_1().min_w(0).truncate().font_semibold().child(agent.pane_name || agent.title || agent.tab_name || agent.address))
+        .child(div().flex_none().text_color(blocked ? t.blocked : t.accent).child(blocked ? "Needs input" : agent.status)))
+      .child(div().truncate().text_size(12).text_color(t.muted).child([machine, agent.space_name, agent.tab_name].filter(Boolean).join(" / ")))
+      .child(div().h(1).bg(t.border))
+      .child(content);
   }
 
   render(cx) {
+    if (this.mode === "copy") return div().track_focus(this.handle).size_full()
+      .on_key_down((e, cx) => this.key(e, cx));
     const t = theme();
-    const f = this.context();
-    const space = spaces().find(s => s.id === f?.space);
-    const tab = space?.tabs.find(tab => tab.id === f?.tab);
     const root = v_flex().id("keyboard-guide").track_focus(this.handle)
       .on_key_down((e, cx) => this.key(e, cx)).size_full().p(16).gap(8)
       .bg(t.background).text_color(t.foreground).text_size(14);
-    root.child(h_flex().items_center().justify_between()
-      .child(h_flex().gap(10).child(div().font_semibold().text_color(t.accent).child("Ctrl-b"))
-        .child(div().child(this.mode === "root" ? " /  next command" : ` /  ${this.mode}`)))
-      .child(div().text_color(t.muted).truncate().child(`${space?.name ?? "Herdr"}  /  ${tab?.name ?? "—"}`)));
+    const titles = { root: "Commands", agents: "Agents",
+      commands: "Find a command", copy: "Scroll and copy", confirm: "Confirm action", help: "Keyboard help" };
+    const controls = h_flex().items_center().gap(12);
+    const control = (key, label, shortcut) => h_flex().id(`guide-${key}`).items_center().gap(5)
+      .cursor_pointer().on_click((_e, cx) => this.dispatch(key, cx)).child(div().child(label))
+      .child(this.keycap(shortcut, t));
+    if (this.mode !== "root") controls.child(control("backspace", "Back", "⌫"));
+    controls.child(control("escape", "Close", "Esc"));
+    root.child(h_flex().items_center().justify_between().child(div().font_semibold().child(titles[this.mode])).child(controls));
     root.child(div().h(1).bg(t.border));
     if (this.searching()) {
       const rows = this.searchRows();
       this.at = Math.min(this.at, Math.max(0, rows.length - 1));
-      const start = Math.max(0, this.at - 7);
+      const compact = !!props()?.agentSwitcher;
+      const visibleRows = compact ? 5 : 9;
+      const start = Math.max(0, this.at - visibleRows + 2);
       root.child(Input.new(this.input).h(34).px(10).border(1).border_color(t.accent)
         .bg(t.background).text_color(t.foreground));
-      root.child(v_flex().h(277).flex_none().overflow_hidden().gap(2).children(rows.slice(start, start + 9).map((entry, i) =>
+      const results = v_flex().h(compact ? 156 : 277).min_w(0).flex_1().overflow_hidden().gap(2).children(rows.slice(start, start + visibleRows).map((entry, i) =>
         h_flex().id(`command-${entry.id}`).h(29).flex_none().px(8).gap(12).items_center()
           .bg(start + i === this.at ? t.selected : t.background).hover(s => s.bg(t.hover))
           .cursor_pointer().on_click((_e, cx) => this.chooseSearch(cx, entry))
-          .child(div().flex_1().min_w(0).truncate().text_color(this.available(entry) ? t.foreground : t.dim).child(entry.label))
-          .child(div().text_color(t.muted).text_size(12).child(entry.group))
-          .child(div().text_color(t.accent).text_size(13).child(entry.keys?.length ? `Ctrl-b ${entry.keys.map(k => this.keyLabel(k)).join(" / ")}` : "")) )));
+          .child(div().flex_1().min_w(0).truncate().text_color(this.available(entry) ? t.foreground : t.dim).child(entry.agent ? entry.agent.pane_name || entry.agent.tab_name || entry.label : entry.label))
+          .child(div().text_color(entry.agent?.status === "blocked" ? t.blocked : t.muted).text_size(12)
+            .child(entry.agent ? (entry.agent.status === "blocked" ? "Needs input" : entry.agent.status) : entry.group))
+          .when(!!entry.keys?.length, el => el.child(this.keycap(`Ctrl-b ${entry.keys.map(k => this.keyLabel(k)).join(" / ")}`, t))) ));
+      const selectedAgent = rows[this.at]?.agent;
+      this.schedulePreview(selectedAgent?.address, cx);
+      root.child(h_flex().h(compact ? 156 : selectedAgent ? agentPanel.height : 277).items_start().gap(12).child(results)
+        .when(Boolean(selectedAgent) && !compact, el => el.child(this.agentDetails(selectedAgent, t))));
       if (!rows.length) root.child(div().text_color(t.muted).child(`No matching ${this.mode}.`));
-      root.child(div().text_color(t.muted).child(`↑ / ↓ choose · Enter runs · Ctrl-b returns · Esc closes · ${rows.length} matches`));
-    } else if (this.mode === "copy") {
-      root.child(div().child("h j k l  move     v / V  select / line     y  copy     Esc  leave"));
-      root.child(div().text_color(t.muted).child("Ctrl-u / Ctrl-d  page     g / G  top / bottom     0 / $  line edges"));
+      root.child(div().text_color(t.muted).child(`↑ / ↓ choose · Enter runs · ${rows.length} matches`));
     } else if (this.mode === "confirm") {
       root.child(div().text_size(17).child(this.pending?.label.replace("…", "?") ?? "Confirm"));
       root.child(div().text_color(t.muted).child(this.pending?.confirmMessage ?? "This closes the selected work and its running terminal programs."));
-      root.child(div().text_color(t.accent).child("Enter / y  confirm     n / Backspace  go back     Esc  cancel"));
+      root.child(this.actionRow("confirm-action", "Confirm", "y", cx => this.dispatch("y", cx), t));
     } else if (this.mode === "help") {
       root.child(div().child("v / − split · Shift-1…9 choose agents · q asks to quit Herdr."));
       root.child(div().child("tmux copy flow: [ enters copy mode · v starts selection · y copies."));
@@ -683,27 +746,17 @@ export default class KeyboardGuide extends View {
       root.child(div().text_color(t.muted).child("Pane resize, pane rename and edit-scrollback have no app command yet."));
       root.child(div().text_color(t.muted).child("% stays Shift-5 (agent 5). b stays the TUI sidebar toggle."));
       root.child(div().child("Clipboard and text editing keep their standard keys. Herdr commands start with Ctrl-b."));
-      root.child(div().text_color(t.accent).child(":  find any command     Backspace  prefix commands     Esc  close"));
-    } else if (this.mode === "navigate") {
-      root.child(div().text_size(16).child("Move freely. Enter returns to the terminal."));
-      root.child(div().child("h j k l / ← →  focus pane      ↑ ↓  previous / next space"));
-      root.child(div().child("Tab / Shift-Tab  cycle panes    p / n  previous / next tab"));
-      root.child(div().child("[ / ]  previous / next agent    1…9  choose tab & return"));
-      root.child(div().text_color(t.accent).child("Enter  finish     Backspace  all commands     Esc  leave"));
+      root.child(div().text_color(t.accent).child(":  find any command"));
     } else {
-      root.child(h_flex().gap(26).items_start().children([ROOT.slice(0, 2), ROOT.slice(2)].map((groups, col) =>
-        v_flex().flex_1().min_w(0).gap(6).children(groups.map(([title, rows], group) =>
-          v_flex().gap(2)
-            .child(div().text_size(12).text_color(t.muted).child(title))
-            .children(rows.map((row, i) => this.row(row, t, cx, `action-${col}-${group}-${i}`))))))));
-      const tabs = space?.tabs.filter(t => !t.settled).slice(0, 9) ?? [];
-      root.child(div().h(1).bg(t.border));
-      root.child(div().text_color(t.accent).child("1…9  tabs     Shift-1…9  agents     Ctrl-b  send prefix     Esc  cancel"));
-      root.child(div().text_color(t.muted).truncate().child(tabs.map((tab, i) => `${i + 1} ${tab.name}${tab.active ? " •" : ""}`).join("    ") || "No open tabs"));
+      // Keep direct shortcuts available while showing the common entry points.
+      const actions = ROOT.flatMap(([, rows]) => rows);
+      root.child(v_flex().gap(6).children(["s", "a", "v", "-", "c", "[", ":"].map(key => {
+          const row = actions.find(row => row.keys[0] === key);
+          return this.actionRow(`action-${key}`, row.label, this.keyLabel(key),
+            cx => this.runAction(row, key, cx), t, this.available(row));
+        })));
     }
-    root.child(div().flex_1());
-    root.child(div().text_color(this.message ? t.accent : t.muted).child(this.message ||
-      (this.mode === "root" ? "Press a key above. Your next choices appear here." : "Backspace returns to commands · Escape closes")));
+    if (this.message) root.child(div().text_color(t.accent).child(this.message));
     return root;
   }
 }

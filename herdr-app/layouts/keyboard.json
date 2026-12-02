@@ -1,5 +1,5 @@
 {
-  "_notice": "Derived from Herdr app v0.1.16 defaults/layouts/main.json (Apache-2.0). Modified by Dhairya Desai: keyboard tab, agent and status blocks; preview/source metadata. Source: https://github.com/herdrdev/herdr-app/tree/v0.1.16. License and attribution: upstream/LICENSE-herdr-app-0.1.16, upstream/README.md.",
+  "_notice": "Derived from Herdr app v0.1.16 defaults/layouts/main.json (Apache-2.0). Modified by Dhairya Desai: keyboard space, tab, agent and status blocks; preview/source metadata. Source: https://github.com/herdrdev/herdr-app/tree/v0.1.16. License and attribution: upstream/LICENSE-herdr-app-0.1.16, upstream/README.md.",
   "id": "root",
   "preview": "layouts/keyboard.svg",
   "cloned_from": {
@@ -31,7 +31,7 @@
               "id": "spaces",
               "type": "block",
               "content": {
-                "mod": "spaces"
+                "mod": "keyboard-spaces"
               },
               "size": {
                 "weight": 1

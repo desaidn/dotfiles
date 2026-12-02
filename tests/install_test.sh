@@ -789,6 +789,7 @@ assert_herdr_app_links() {
     for file in settings.json themes/terminal.json keys.json \
         mods/keyboard-guide/main.js mods/keyboard-guide/mod.json \
         mods/keyboard-tabs/main.js mods/keyboard-tabs/mod.json \
+        mods/keyboard-spaces/main.js mods/keyboard-spaces/mod.json \
         mods/keyboard-agents/main.js mods/keyboard-agents/mod.json \
         mods/keyboard-status/main.js mods/keyboard-status/mod.json \
         layouts/keyboard.json layouts/keyboard.svg
@@ -798,6 +799,7 @@ assert_herdr_app_links() {
     for directory in "$FIXTURE_HERDR_APP_DIRECTORY" "$FIXTURE_HERDR_APP_DIRECTORY/themes" \
         "$FIXTURE_HERDR_APP_DIRECTORY/layouts" "$FIXTURE_HERDR_APP_DIRECTORY/mods" \
         "$FIXTURE_HERDR_APP_DIRECTORY/mods/keyboard-guide" "$FIXTURE_HERDR_APP_DIRECTORY/mods/keyboard-tabs" \
+        "$FIXTURE_HERDR_APP_DIRECTORY/mods/keyboard-spaces" \
         "$FIXTURE_HERDR_APP_DIRECTORY/mods/keyboard-agents" "$FIXTURE_HERDR_APP_DIRECTORY/mods/keyboard-status"
     do
         [[ -d "$directory" && ! -L "$directory" ]] ||
@@ -833,6 +835,7 @@ assert_common_links_removed() {
     for file in settings.json themes/terminal.json keys.json \
         mods/keyboard-guide/main.js mods/keyboard-guide/mod.json \
         mods/keyboard-tabs/main.js mods/keyboard-tabs/mod.json \
+        mods/keyboard-spaces/main.js mods/keyboard-spaces/mod.json \
         mods/keyboard-agents/main.js mods/keyboard-agents/mod.json \
         mods/keyboard-status/main.js mods/keyboard-status/mod.json \
         layouts/keyboard.json layouts/keyboard.svg
@@ -1017,6 +1020,7 @@ test_herdr_app_links_preserve_state_and_restore_personal_files() {
     for file in settings.json themes/terminal.json keys.json \
         mods/keyboard-guide/mod.json mods/keyboard-guide/main.js \
         mods/keyboard-tabs/mod.json mods/keyboard-tabs/main.js \
+        mods/keyboard-spaces/mod.json mods/keyboard-spaces/main.js \
         mods/keyboard-agents/mod.json mods/keyboard-agents/main.js \
         mods/keyboard-status/mod.json mods/keyboard-status/main.js \
         layouts/keyboard.json layouts/keyboard.svg \
@@ -1040,6 +1044,7 @@ test_herdr_app_links_preserve_state_and_restore_personal_files() {
     for file in settings.json themes/terminal.json keys.json \
         mods/keyboard-guide/mod.json mods/keyboard-guide/main.js \
         mods/keyboard-tabs/mod.json mods/keyboard-tabs/main.js \
+        mods/keyboard-spaces/mod.json mods/keyboard-spaces/main.js \
         mods/keyboard-agents/mod.json mods/keyboard-agents/main.js \
         mods/keyboard-status/mod.json mods/keyboard-status/main.js \
         layouts/keyboard.json layouts/keyboard.svg
@@ -1063,6 +1068,7 @@ test_herdr_app_links_preserve_state_and_restore_personal_files() {
     for file in keys.json settings.json themes/terminal.json \
         mods/keyboard-guide/mod.json mods/keyboard-guide/main.js \
         mods/keyboard-tabs/mod.json mods/keyboard-tabs/main.js \
+        mods/keyboard-spaces/mod.json mods/keyboard-spaces/main.js \
         mods/keyboard-agents/mod.json mods/keyboard-agents/main.js \
         mods/keyboard-status/mod.json mods/keyboard-status/main.js \
         layouts/keyboard.json layouts/keyboard.svg \
@@ -1090,7 +1096,7 @@ test_herdr_app_home_preflight_and_uninstall_are_safe() {
         assert_log_count 0 "brew bootstrap" "$FIXTURE_LOG"
         assert_not_exists "$FIXTURE_HOME/.zshrc"
     done
-    for blocked in themes layouts mods mods/keyboard-guide mods/keyboard-tabs mods/keyboard-agents mods/keyboard-status; do
+    for blocked in themes layouts mods mods/keyboard-guide mods/keyboard-tabs mods/keyboard-spaces mods/keyboard-agents mods/keyboard-status; do
         new_fixture "herdr-app-blocked-${blocked//\//-}" Darwin
         mkdir -p "$(dirname "$FIXTURE_HERDR_APP_DIRECTORY/$blocked")"
         printf 'personal parent\n' >"$FIXTURE_HERDR_APP_DIRECTORY/$blocked"
@@ -1117,7 +1123,7 @@ test_herdr_app_home_preflight_and_uninstall_are_safe() {
     assert_not_exists "$FIXTURE_HOME/other-profile/app"
     assert_log_count 0 "brew bootstrap" "$FIXTURE_LOG"
 
-    for blocked in layouts mods mods/keyboard-guide mods/keyboard-tabs mods/keyboard-agents mods/keyboard-status; do
+    for blocked in layouts mods mods/keyboard-guide mods/keyboard-tabs mods/keyboard-spaces mods/keyboard-agents mods/keyboard-status; do
         new_fixture "herdr-app-redirect-${blocked//\//-}" Darwin
         mkdir -p "$(dirname "$FIXTURE_HERDR_APP_DIRECTORY/$blocked")" "$FIXTURE_HOME/redirected-mods"
         printf 'personal mod\n' >"$FIXTURE_HOME/redirected-mods/main.js"
@@ -1142,7 +1148,7 @@ test_herdr_app_home_preflight_and_uninstall_are_safe() {
     new_fixture herdr-app-uninstall-foreign-files Darwin
     run_installer
     for blocked in keys.json layouts/keyboard.json mods/keyboard-guide/main.js \
-        mods/keyboard-tabs/main.js mods/keyboard-agents/main.js mods/keyboard-status/main.js; do
+        mods/keyboard-tabs/main.js mods/keyboard-spaces/main.js mods/keyboard-agents/main.js mods/keyboard-status/main.js; do
         unlink "$FIXTURE_HERDR_APP_DIRECTORY/$blocked"
         printf 'custom file\n' >"$FIXTURE_HOME/custom-${blocked//\//-}"
         ln -s "$FIXTURE_HOME/custom-${blocked//\//-}" "$FIXTURE_HERDR_APP_DIRECTORY/$blocked"
@@ -1150,7 +1156,7 @@ test_herdr_app_home_preflight_and_uninstall_are_safe() {
     run_uninstaller 0
     run_uninstaller 0 --restore
     for blocked in keys.json layouts/keyboard.json mods/keyboard-guide/main.js \
-        mods/keyboard-tabs/main.js mods/keyboard-agents/main.js mods/keyboard-status/main.js; do
+        mods/keyboard-tabs/main.js mods/keyboard-spaces/main.js mods/keyboard-agents/main.js mods/keyboard-status/main.js; do
         assert_symlink "$FIXTURE_HERDR_APP_DIRECTORY/$blocked" "$FIXTURE_HOME/custom-${blocked//\//-}"
         grep -Fxq 'custom file' "$FIXTURE_HOME/custom-${blocked//\//-}" || fail "foreign file was changed"
     done

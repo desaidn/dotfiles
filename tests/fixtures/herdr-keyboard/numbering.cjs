@@ -31,8 +31,12 @@ function element(kind) {
 
 const cx = {
   notify() {}, stop_propagation() {}, timer: { every() {} },
-  focus_handle: () => ({ focus() {} }),
-  spawn: () => { throw new Error('Numbering checks must not start background tasks'); },
+  focus_handle: () => ({
+    focus() { assert.ok(!this.released); scene.keyboard = this; },
+    is_focused() { return scene.keyboard === this; },
+    release() { this.released = true; if (this.is_focused()) scene.terminalHandle.focus(); },
+  }),
+  spawn(task) { assert.ok(scene.live, 'Unexpected background task'); return task(cx); },
 };
 const api = {
   View: class {},
@@ -40,7 +44,8 @@ const api = {
   InputState: { new: () => ({ on() {}, focus() {} }) }, Input: { new: () => element('input') },
   ScrollHandle: { new: () => ({ scroll_to_item() {} }) },
   agents: () => scene.agents, terminals: () => scene.terminals, panes: () => scene.panes,
-  spaces: () => scene.spaces, focused: () => scene.focus, props: () => scene.props,
+  spaces: () => scene.spaces, machines: () => [], hc: async () => ({ code: 0, stdout: '{"machines":[]}' }),
+  focused: () => scene.focus, props: () => scene.props,
   theme: () => ({ background: '#0e0e0e', foreground: '#ffffff', accent: '#8abeb7' }),
   window: () => ({ platform: 'macos' }), settings: () => ({ zoom: 1 }),
   layout: () => ({ children: [{ id: 'sidebar', size: { px: scene.sidebarWidth } }] }),
@@ -50,7 +55,9 @@ const api = {
   },
   setAgentOrder: order => { scene.displayOrder = Array.from(order); },
   run: (command, args = {}) => scene.calls.push([command, JSON.parse(JSON.stringify(args))]),
-  openOverlay() {}, closeOverlay: () => scene.closed++, checking: () => true,
+  openOverlay() {}, closeOverlay() { scene.closed++; scene.terminalHandle?.focus(); },
+  checking: () => !scene.live,
+  nextCommand: () => new Promise(resolve => { scene.deliver = resolve; }),
   localStorage: {
     getItem: key => scene.storage.get(key) ?? null,
     setItem: (key, value) => scene.storage.set(key, value),
@@ -69,6 +76,7 @@ function load(name, className) {
   return context.Mod;
 }
 const Tabs = load('keyboard-tabs', 'Tabs');
+const Spaces = load('keyboard-spaces', 'Spaces');
 const Agents = load('keyboard-agents', 'Agents');
 const KeyboardGuide = load('keyboard-guide', 'KeyboardGuide');
 
@@ -103,6 +111,12 @@ function find(tree, id) {
 }
 function text(tree) {
   return typeof tree === 'object' && tree ? tree.nodes.map(text).join('') : String(tree);
+}
+function outlineVisible(tree, panel) {
+  const layer = find(tree, `${panel}-focus`), ring = find(layer, `${panel}-focus-ring`);
+  const style = element('focus-style');
+  if (layer.attributes.track_focus?.[0].is_focused()) layer.attributes.focus[0](style);
+  return (style.attributes.opacity ?? layer.attributes.opacity)[0] * ring.attributes.opacity[0] > 0;
 }
 function press(guide, key, shift = false) {
   guide.key({ key, keystroke: key, modifiers: { shift } }, cx);
@@ -164,6 +178,19 @@ function switchSort(sidebar, sort) {
 
 let count = 0;
 function test(name, fn) { fresh(); fn(); console.log(`ok ${++count} - ${name}`); }
+
+test('Sidebar browsing wraps and Escape restores the original pane', () => {
+  const sidebar = view(Agents);
+  sidebar.origin = scene.focus;
+  sidebar.order = ['one', 'two']; sidebar.rowAddresses = ['one', 'two']; sidebar.current = 'one';
+  sidebar.browseKey({ key: 'up' }, cx);
+  assert.equal(sidebar.current, 'two');
+  sidebar.browseKey({ key: 'j' }, cx);
+  assert.equal(sidebar.current, 'one');
+  sidebar.browseKey({ key: 'escape' }, cx);
+  assert.equal(sidebar.origin, null);
+  assert.deepEqual(scene.calls.at(-1), ['pane.focus', { pane: 'p1' }]);
+});
 
 test('Tab badges and digit dispatch follow live tabs through reorder and settlement', () => {
   scene.spaces[0].tabs = [
@@ -357,4 +384,146 @@ test('Empty tab and agent models render without phantom shortcut badges', () => 
   checkBadges(view(Agents).render(cx), 'agent', {});
 });
 
-console.log(`${count} rendered numbering checks passed`);
+async function checkAgentsFocus() {
+  fresh();
+  scene.live = true;
+  const nextAgent = addAgent('other', 'working', 's2');
+  scene.terminalHandle = cx.focus_handle();
+  scene.terminalHandle.focus();
+  const sidebar = view(Agents);
+  const sendToSidebar = scene.deliver;
+  const guide = view(KeyboardGuide);
+  press(guide, 'a');
+  assert.deepEqual(scene.calls, [['layout.show', { id: 'sidebar' }], ['keyboard-agents.browse', {}]]);
+  sendToSidebar('browse');
+  await new Promise(resolve => setImmediate(resolve));
+
+  const frame = sidebar.render(cx);
+  const layout = JSON.parse(fs.readFileSync(path.join(mods, '../layouts/keyboard.json'), 'utf8'));
+  const work = layout.children.find(node => node.id === 'work');
+  assert.deepEqual(frame.attributes.p, [work.children.find(node => node.id === 'work-body').padding]);
+
+  // Apply the native focus style to the same cached frame even when the sidebar
+  // receives neither the second prefix nor Escape and never runs render again.
+  const layer = find(frame, 'agents-focus');
+  const ring = find(layer, 'agents-focus-ring');
+  assert.match(text(ring), /Agents   ↑ ↓/);
+  assert.equal(outlineVisible(frame, 'agents'), true);
+  assert.equal(scene.terminalHandle.is_focused(), false);
+  scene.calls = [];
+  walk(frame).find(node => node.events.on_key_down).events.on_key_down({ key: 'down' }, cx);
+  assert.deepEqual(scene.calls, [['agent.focus', { terminal: 'other' }], ['keyboard-agents.browse-focus', {}]]);
+  scene.focus = { space: nextAgent.space, tab: nextAgent.tab, pane: nextAgent.pane, terminal: 'other', agent: 'other' };
+  scene.terminalHandle.focus();
+  assert.equal(outlineVisible(frame, 'agents'), false, 'The preview pane owns the outline until the sidebar reclaims focus');
+  scene.deliver('browse-focus');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(outlineVisible(frame, 'agents'), true);
+  const reopened = view(KeyboardGuide);
+  assert.equal(outlineVisible(frame, 'agents'), false, 'Opening the guide must immediately release the Agents accent');
+  press(reopened, 'escape');
+  assert.equal(scene.terminalHandle.is_focused(), true);
+  assert.equal(outlineVisible(frame, 'agents'), false, 'Only the terminal may be accented after Ctrl-b Esc');
+  console.log(`ok ${++count} - Ctrl-b a and Ctrl-b Escape transfer the focus outline across a cached sidebar frame`);
+}
+
+async function checkSpacesFocus() {
+  fresh();
+  scene.live = true;
+  scene.spaces[0].tabs.push({ id: 't1' });
+  scene.panes.push({ pane: 'p1', tab: 't1' });
+  scene.spaces.splice(1, 0, { id: 'remote/s1', name: 'Hidden', machine: 'remote', tabs: [] });
+  scene.terminalHandle = cx.focus_handle();
+  const agents = view(Agents);
+  agents.origin = scene.focus;
+  agents.handle.focus();
+  const agentsFrame = agents.render(cx);
+  const spaces = view(Spaces);
+  const sendToSpaces = scene.deliver;
+  spaces.folded.add('remote');
+  assert.equal(outlineVisible(agentsFrame, 'agents'), true);
+  const guide = view(KeyboardGuide);
+  press(guide, 's');
+  assert.deepEqual(scene.calls, [['layout.show', { id: 'sidebar' }], ['keyboard-spaces.browse', {}]]);
+  assert.equal(scene.closed, 1);
+  sendToSpaces('browse');
+  await new Promise(resolve => setImmediate(resolve));
+  const frame = spaces.render(cx);
+  const layout = JSON.parse(fs.readFileSync(path.join(mods, '../layouts/keyboard.json'), 'utf8'));
+  const sidebar = layout.children.find(node => node.id === 'sidebar');
+  const lists = sidebar.children.find(node => node.id === 'sidebar-lists');
+  assert.equal(lists.children.find(node => node.id === 'spaces').content.mod, 'keyboard-spaces');
+  assert.deepEqual(frame.attributes.p, agentsFrame.attributes.p);
+  assert.match(text(find(frame, 'spaces-focus-ring')), /Spaces   ↑ ↓/);
+  const border = walk(find(frame, 'spaces-focus-ring')).find(el => el.attributes.border);
+  assert.deepEqual(border.attributes.border, [1]);
+  assert.deepEqual(border.attributes.rounded, [10]);
+  assert.equal(outlineVisible(frame, 'spaces'), true);
+  assert.equal(outlineVisible(agentsFrame, 'agents'), false);
+  assert.equal(scene.terminalHandle.is_focused(), false);
+  const key = walk(frame).find(node => node.events.on_key_down).events.on_key_down;
+  scene.calls = [];
+  for (const stroke of ['down', 'j', 'k']) key({ key: stroke }, cx);
+  assert.deepEqual(scene.calls.filter(([command]) => command === 'space.select').map(([, args]) => args.id),
+    ['s2', 's1', 's2'], 'Consecutive keys wrap through the visible rows before native selection is published');
+  assert.deepEqual(scene.calls.at(-1), ['keyboard-spaces.browse-focus', {}]);
+  scene.focus = { space: 's2' };
+  scene.terminalHandle.focus();
+  assert.equal(outlineVisible(frame, 'spaces'), false);
+  scene.deliver('browse-focus');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(outlineVisible(frame, 'spaces'), true);
+  let nextSpacesCommand = scene.deliver;
+  const reopened = view(KeyboardGuide);
+  assert.equal(outlineVisible(frame, 'spaces'), false);
+  press(reopened, 'escape');
+  assert.equal(outlineVisible(frame, 'spaces'), false);
+  assert.equal(outlineVisible(agentsFrame, 'agents'), false);
+  assert.equal(scene.terminalHandle.is_focused(), true);
+  console.log(`ok ${++count} - Ctrl-b s browses visible spaces and transfers the cached panel outline with focus`);
+
+  for (const finish of ['enter', 'escape', 'backspace']) {
+    scene.focus = { space: 's1', tab: 't1', pane: 'p1' };
+    nextSpacesCommand('browse');
+    await new Promise(resolve => setImmediate(resolve));
+    nextSpacesCommand = scene.deliver;
+    key({ key: 'down' }, cx);
+    scene.focus = { space: 's2', pane: 'p2' };
+    scene.calls = [];
+    key({ key: finish }, cx);
+    const restored = [['space.select', { id: 's1' }], ['tab.select', { id: 't1' }], ['pane.focus', { pane: 'p1' }]];
+    if (finish === 'backspace') restored.push(['mod.open', { name: 'keyboard-guide' }]);
+    assert.deepEqual(scene.calls, finish === 'enter' ? [['pane.focus', { pane: 'p2' }]] : restored);
+    assert.equal(spaces.handle, null);
+  }
+  scene.sidebarWidth = 76;
+  const rail = spaces.render(cx);
+  assert.deepEqual(rail.attributes.p, frame.attributes.p);
+  assert.doesNotMatch(text(find(rail, 'spaces-focus-ring')), /Spaces/);
+  console.log(`ok ${++count} - Enter accepts a space, Escape restores its original pane, and Backspace returns to commands`);
+
+  for (const removeOrigin of [false, true]) {
+    scene.focus = null; // An active space can have no focused pane.
+    nextSpacesCommand('browse');
+    await new Promise(resolve => setImmediate(resolve));
+    nextSpacesCommand = scene.deliver;
+    scene.calls = [];
+    key({ key: 'j' }, cx);
+    assert.deepEqual(scene.calls[0], ['space.select', { id: 's2' }]);
+    scene.focus = { space: 's2', pane: 'p2' };
+    if (removeOrigin) scene.spaces = scene.spaces.filter(s => s.id !== 's1');
+    scene.calls = [];
+    key({ key: 'escape' }, cx);
+    assert.deepEqual(scene.calls, removeOrigin ? [['pane.focus', { pane: 'p2' }]] : [['space.select', { id: 's1' }]]);
+    nextSpacesCommand('browse-focus');
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(spaces.handle, null, 'A pending preview must not reclaim keyboard focus after Escape');
+    nextSpacesCommand = scene.deliver;
+  }
+  console.log(`ok ${++count} - Escape restores an empty space and keeps typing in the displayed pane if the original space closed`);
+}
+
+checkAgentsFocus().then(checkSpacesFocus).then(() => console.log(`${count} rendered sidebar and numbering checks passed`)).catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});
