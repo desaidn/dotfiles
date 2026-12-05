@@ -14,6 +14,9 @@ defaults write com.superlogical.rex Workspace.terminalFontSmoothing -bool false
 defaults write com.superlogical.rex Workspace.darkThemeID -string 'static-noir'
 defaults write com.superlogical.rex Workspace.lightThemeID -string 'merino-light'
 defaults write com.superlogical.rex Workspace.interfaceStyle -string 'blendTheme'
+defaults write com.superlogical.rex Workspace.experiments.isAdvancedAppearanceEnabled -bool true
+defaults write com.superlogical.rex Workspace.usesAdvancedCustomization -bool true
+defaults write com.superlogical.rex Workspace.windowTransparencyPercent -int 20
 defaults write com.superlogical.rex Workspace.usesPaneGlass -bool true
 defaults write com.superlogical.rex Workspace.paneDensity -string 'comfortable'
 defaults write com.superlogical.rex Workspace.tabsFillAvailableSpace -bool false

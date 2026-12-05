@@ -4,9 +4,8 @@ Guidance for coding agents working on the tmux config. See [`../AGENTS.md`](../A
 
 ## Configuration Purpose
 
-Tmux is the retained top-level fallback and compatibility multiplexer; Herdr app
-is the normal daily workspace manager. Start tmux directly when its compatibility
-surface is needed rather than nesting it inside Herdr for agent panes.
+Start tmux as a top-level multiplexer when a task needs tmux-specific
+features. In a Rex or Herdr task, open agent panes in the task's own workspace.
 
 A single `tmux.conf` file provides:
 

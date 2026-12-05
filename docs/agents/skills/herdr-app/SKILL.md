@@ -1,11 +1,11 @@
 ---
 name: herdr-app
-description: Use when running inside Herdr app or herdr-core terminals (HC_TERMINAL_ID is set), or when asked to open, show, place, or focus a tab, pane, space, review, or agent in Herdr app, or to start, message, wait on, or clean up terminals and agents with hc. Covers the macOS window and remote Linux machines connected over SSH.
+description: Use when the development workflow identifies Herdr app or herdr-core as the calling terminal, or when the user selects Herdr app for tabs, panes, spaces, reviews, or agents. Covers the window on macOS and hc commands for local and SSH-connected terminals.
 ---
 
 # Herdr app and hc
 
-Herdr app is the daily workspace. Its window shows spaces, tabs, and panes.
+Use this skill for work in Herdr app. Its window shows spaces, tabs, and panes.
 herdr-core, driven with `hc`, runs the terminals and keeps them alive when the
 window closes. Use `hc` to run, message, wait on, and clean up programs. Use
 `herdr-app` only to change what the person sees.
@@ -31,11 +31,12 @@ than guessing subcommands.
 
 ## 2. Work out where you are
 
-```sh
-echo "$HC_TERMINAL_ID"            # your terminal address, such as t27
-hc get "$HC_TERMINAL_ID"          # labels: herdr.space and herdr.tab
-command -v herdr-app              # present only where the window runs
-```
+Inside a Herdr terminal, `hc get "$HC_TERMINAL_ID" --json` gives its
+address, state, and labels. `herdr.space` and `herdr.tab` identify its
+placement in the window. A background terminal may have neither label.
+When the user selects Herdr from another app, use the requested space,
+tab, or terminal from `herdr-app ls` on the window's machine, or the
+named terminal from `hc` on its host.
 
 - **The window's machine (the Mac).** `herdr-app` is on `PATH`. You can
   inspect the window with `herdr-app ls` and `herdr-app status` and change it
@@ -43,10 +44,8 @@ command -v herdr-app              # present only where the window runs
   address with `hc`.
 - **A remote machine (for example, a Linux development host).** `herdr-app` is not
   installed, and that is expected. The Mac's app reaches this machine over
-  SSH, and its core runs the terminals here. Use `hc` only. Your own labels
-  still name the space and tab the person sees you in.
-- **Not in Herdr app.** If `HC_TERMINAL_ID` is unset, you are in Herdr TUI,
-  tmux, or a plain terminal. Follow that environment's guidance instead.
+  SSH, and its core runs the terminals here. Use `hc` only. Read your own
+  labels there if you need the space or tab.
 
 The labels from `hc get "$HC_TERMINAL_ID"` are the source of truth for your
 location. Inherited `HERDR_*` variables and `HERDR_BIN_PATH` belong to Herdr
@@ -54,8 +53,9 @@ TUI and can be stale; do not use them to find a destination.
 
 ## 3. Show something to the person
 
-Create spaces, tabs, and splits only when the person asks; they appear at
-once. Open exactly what was asked for, with a clear name. Do not add extra
+Create spaces, tabs, and splits when the person asks. New tabs take focus
+by default. Pass `--focus false` to `tab.new` for a requested background
+tab. Open exactly what was asked for, with a clear name. Do not add extra
 tabs for documentation or context. If a request such as "side by side" could
 mean a split of the current tab or a new tab, ask before creating anything.
 Do not switch the visible tab or focus unless asked.
@@ -123,8 +123,11 @@ Follow `hc --skill` for delegation, waiting, and reports. In this setup:
 
 - For several agents in parallel worktrees, including a manager and its
   workers, also follow the
-  [`parallel-worktrees` skill](../parallel-worktrees/SKILL.md). It covers
-  labels for finding a group, reporting to a manager by role, and recovery.
+  [`parallel-worktrees` skill](../parallel-worktrees/SKILL.md). In Herdr,
+  use `hc label "$HC_TERMINAL_ID" group="$feature" role=manager` in the
+  manager pane. Give workers the same group with `role=worker` and `piece`
+  set to their workstream. Before sending a report, find the single current
+  manager with `hc ls --label group="$feature" --label role=manager --json`.
 
 - Start Codex as `codex --no-daemon`, including in templates. Otherwise its
   commands run outside hc.

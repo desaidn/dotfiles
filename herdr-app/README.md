@@ -1,10 +1,9 @@
 # Herdr app
 
-Part of [dotfiles](../README.md). Herdr app is the daily terminal window and
-workspace manager on macOS. Its window shows spaces, tabs, and panes;
-herdr-core, driven with `hc`, runs the terminals and keeps them alive when the
-window closes. Ghostty with [Herdr TUI](../herdr/README.md) stays installed on
-the shelf as an alternative.
+Part of [dotfiles](../README.md). Herdr app's window shows spaces, tabs, and
+panes. The `hc` CLI controls herdr-core, which keeps terminals running when
+the window closes. The separate [Herdr TUI](../herdr/README.md) runs in
+Ghostty or an SSH shell.
 
 ## Quick start
 

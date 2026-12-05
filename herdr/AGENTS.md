@@ -1,9 +1,8 @@
 # AGENTS.md
 
 Guidance for coding agents working on the Herdr TUI configuration. See
-[`../AGENTS.md`](../AGENTS.md) for monorepo-level conventions. Herdr TUI is a
-shelved alternative to the daily [Herdr app](../herdr-app/AGENTS.md); keep its
-configuration working without making it the default again.
+[`../AGENTS.md`](../AGENTS.md) for monorepo-level conventions. Keep Herdr TUI
+configured as a top-level alternative to Herdr app and Rex.
 
 ## Configuration boundary
 

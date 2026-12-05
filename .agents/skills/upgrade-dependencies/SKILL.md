@@ -40,12 +40,11 @@ Before changing files or installed packages:
 
 - Inspect `git status --short --branch` and `git worktree list --porcelain`.
   Record the canonical checkout, branch, and explicit starting commit.
-- Inspect `hunk session list --json` and the intended Herdr app space (or Herdr
-  TUI workspace, when that is the running environment) with real
-  access to their sockets. A sandboxed empty list is not reliable evidence that
-  no review exists if socket access is restricted. Resolve access first; use the
-  harness's permission mechanism when needed. An existing different review must
-  be coordinated before edits, not discovered at final commit time.
+- Inspect `hunk session list --json` and the task's terminal workspace. In
+  Rex, use `rex window ls -s "$REX_SESSION" --json` to locate review tabs.
+  If the sandbox blocks a local socket, use the harness's permission
+  mechanism and check again. Coordinate an existing review of the checkout
+  before editing it.
 - When tracked pins, lockfiles, or configuration will change, follow the
   development workflow to create or resume the appropriate WIP branch. Pure
   installed-package work preserves the current branch. Use the workflow's
@@ -131,8 +130,8 @@ activity that invalidates the earlier result.
 
 ## 5. Deliver the upgrade
 
-For tracked changes, complete the native Git/Herdr/Neovim/Hunk procedure in the
-development-review skill: commit the validated WIP, inspect the entire exact live
+For tracked changes, follow the development-review skill in the task's
+terminal workspace. Commit the validated WIP, inspect the entire exact live
 review, publish its snapshot marker, and request snapshot approval only when
 required and not already supplied for that same snapshot. Add actionable
 findings to that live review. A previous feature's approval is not approval of

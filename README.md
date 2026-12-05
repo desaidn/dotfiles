@@ -4,12 +4,10 @@ Personal config monorepo. Clone it outside the configuration paths the
 installer manages (for example `~/dotfiles`), run `./install.sh`, and the
 system is wired up via symlinks into `~/.config/` and `~/`.
 
-[Herdr app](herdr-app/README.md) is the daily terminal and workspace, Neovim
-is the development surface, and agent harnesses such as Codex or Claude Code
-are interchangeable drivers rather than separate ways of working. Ghostty with
-[Herdr TUI](herdr/README.md) stays installed and configured on the shelf,
-[Rex](rex/README.md) is a manually installed personal experiment, and tmux
-remains a deliberate fallback multiplexer.
+Codex, Claude Code, and pi use the same Neovim and Hunk workflow in
+[Herdr app](herdr-app/README.md) and [Rex](rex/README.md). The macOS
+installer provisions Herdr app. Install Rex separately. Ghostty with Herdr
+TUI and tmux are also available.
 [AGENTS.md](AGENTS.md) is the canonical guide to the design, dependencies, and
 contracts behind this setup.
 
@@ -62,14 +60,14 @@ see [the Install Contract](AGENTS.md#install-contract) for its exact scope.
 | `fish/`                               | `~/.config/fish/`                                    | Prompt + `nvim-reset` alias                                                 |
 | `ghostty/`                            | `~/.config/ghostty/`                                 | macOS Ghostty terminal config                                               |
 | `herdr/config.toml`                   | `~/.config/herdr/config.toml`                        | Shelved Herdr TUI config                                                    |
-| `herdr-app/`                          | Personal files under `~/.config/herdr-app/`          | Daily app settings and theme; file-level links only                         |
+| `herdr-app/`                          | Personal files under `~/.config/herdr-app/`          | Herdr app settings and theme, linked individually                           |
 | `hunk/config.toml`                    | `~/.config/hunk/config.toml`                         | Review preferences                                                          |
 | `lazygit/`                            | `~/.config/lazygit/`                                 | Git Transaction Surface                                                     |
 | `mise/conf.d/00-dotfiles.toml`        | `~/.config/mise/conf.d/00-dotfiles.toml`             | Pinned global runtime defaults                                              |
 | `docs/agents/development-workflow.md` | Harness-global instruction files                     | Shared agent workflow; see [AGENTS.md](AGENTS.md#shared-agent-instructions) |
 | `docs/agents/skills/<name>/`          | `~/.agents/skills/<name>`, `~/.claude/skills/<name>` | Shared global skills                                                        |
 | `nvim/`                               | `~/.config/nvim/`                                    | kickstart-based config using native `vim.pack`                              |
-| `rex/macos.sh`                        | macOS `com.superlogical.rex` preferences             | Manually applied; personal experiment                                       |
+| `rex/macos.sh`                        | macOS `com.superlogical.rex` preferences             | Manually applied Rex appearance settings                                    |
 | `tmux/`                               | `~/.config/tmux/`                                    | Fallback multiplexer; 1-indexed windows and panes                           |
 | `zsh/.zshrc`                          | `~/.zshrc`                                           | λ prompt; no OMZ dependency                                                 |
 
@@ -77,16 +75,26 @@ Mutable runtime state (Herdr, Hunk, Herdr app) stays local and untracked.
 
 ## Daily workspace
 
-On macOS, open Herdr app for the daily workspace. Work on a Linux machine,
-such as a remote development host, happens in spaces on that machine after
-adding it under Settings → Machines; see the
-[Herdr app guide](herdr-app/README.md#work-on-another-machine).
+Open either app and start your agent in the project checkout. To switch
+apps mid-task, exit the agent and resume the conversation in the same
+checkout in the other app. Just bringing a window to the front leaves the
+agent in its original pane. A request such as “open a Hunk review here”
+uses the workspace where you resumed. You can also name a destination,
+such as “open the review in Rex.” See the
+[shared workspace instructions](docs/agents/development-workflow.md#select-the-terminal-workspace).
+
+For Codex on this Mac, run `codex --no-daemon resume` in either app and
+select the conversation. The flag keeps Codex's commands in the terminal
+where you launched it.
 
 ```bash
-# Daily workspace on macOS
+# Rex on macOS
+open -b com.superlogical.rex
+
+# Herdr app on macOS
 herdr-app
 
-# Shelved alternative: Herdr TUI, from Ghostty or an SSH shell
+# Herdr TUI, from Ghostty or an SSH shell
 herdr
 
 # Deliberate fallback/compatibility session

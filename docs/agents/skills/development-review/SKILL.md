@@ -1,6 +1,6 @@
 ---
 name: development-review
-description: Use before identifying, opening, revisiting, or finishing a Hunk review of agent-authored changes; adding review findings; running an adversarial review when asked; landing an approved change onto a branch; or delivering it as a code review submission or pull request. Carries out the development workflow's WIP, Review Branch, approval, and landing rules.
+description: Use to open or revisit a Hunk review in the task's terminal, read review comments, review an exact commit range, or land and deliver an approved change. Covers Herdr app and Rex tabs, working-tree and staged diffs, and the development workflow's WIP, Review Branch, and approval rules.
 ---
 
 # Development review
@@ -21,6 +21,13 @@ check every command's exit status before continuing; do not paste placeholders
 or continue after a failed check. Run Git commands in the selected checkout.
 
 ## 1. Identify the exact review
+
+For uncommitted changes, check both columns of `git status --short --branch`
+in the requested checkout. Use the working-tree view for unstaged changes
+and the staged view for index changes. When both have changes, tell the
+user how to switch between them in the same Tool Tab. Verify the checkout
+and the displayed changes.
+The Review Branch and approval procedure below applies to committed snapshots.
 
 For local work, the source must be the current `wip/<feature>` head and the
 review name is the feature name. For externally authored code, choose a unique
@@ -49,59 +56,82 @@ review. A Review Branch is a snapshot marker, never a second working branch.
 
 ## 2. Open Neovim and Hunk
 
-Use the environment where the task is running. Resolve the destination from
-the agreed task context or the calling terminal's verified identity,
-independently of UI focus. Do not ask the user to choose again when that
-context already identifies it.
+Use the workspace and host selected by the [development workflow](../../development-workflow.md#select-the-terminal-workspace).
+For “open the review here,” use the calling Rex session or Herdr app space.
+An explicit destination takes precedence. Use the selected workspace's guide
+to resolve its native IDs. In Rex, the installed skill or `rex skill show`
+describes `rex ls --json` for a named session and
+`rex session inspect "$rex_session" --json` for its focused pane.
 
-| Environment    | How to find it               | Where to open the review                                                                |
-| -------------- | ---------------------------- | --------------------------------------------------------------------------------------- |
-| Herdr app      | `$HC_TERMINAL_ID` is set     | Follow the `herdr-app` skill's "Show something" section, on the Mac or a remote machine |
-| Herdr TUI      | `herdr --skill` check passes | The Herdr TUI commands below                                                            |
-| tmux           | `$TMUX_PANE` is set          | A detached window in the task's running server                                          |
-| Plain terminal | none of the above            | A known Neovim host, or the destination the task supplies                               |
-
-Use the relevant executable from `PATH` and target native IDs explicitly. An
-inherited `HERDR_BIN_PATH` alone is not a reason to use a different binary.
-Herdr app, Herdr TUI, and tmux are top-level alternatives; do not nest tmux
-inside either Herdr environment.
-
-Preserve focus when the native API supports background preparation. A
-requested new tab authorizes that tab being shown; Herdr app shows new tabs at
-once, so create one only when asked. Explicit focus commands for an existing
-destination require a request to see or switch to it; a walkthrough supplies
-that request. Do not restore an earlier selection after launch, because the
-user may navigate while the agent works.
+A request to open a tab or give a walkthrough authorizes showing that tab.
+For background preparation, preserve the person's focus. Leave later tab
+selections to the person.
 
 For an ordinary file request, reuse a suitable Neovim host when its identity
 and command route are known. A request for a "new tab" means a native terminal
-tab running Neovim (a window in tmux), unless the user specifies a Neovim tab.
+tab running Neovim (a window in Rex or tmux), unless the user specifies a Neovim tab.
 flatten.nvim handles editor handoff from its terminal tools, not discovery of
 arbitrary editors in other tabs or panes. Opening a file does not start a
 formal review.
 
 For a review, use a Neovim host rooted in the selected checkout. Inspect
 `hunk session list --json` before changing a checkout with an existing review
-and again before launching Hunk. Keep one Hunk process per checkout. Revisit
-the same snapshot by verifying its checkout and revisions and showing the
-existing Hunk Tool Tab in that host. Do not silently replace an unrelated or
-pending review; resolve that conflict before editing or opening another one.
+and again before launching Hunk. Keep one Hunk process per checkout across
+both apps. Reuse the existing Tool Tab after verifying its checkout and input.
+In Rex, check the saved window and block with `rex window ls -s "$rex_session" --json`.
+In Herdr app, check the saved terminal with `hc get "$review_terminal" --json`
+and match its space and tab in `herdr-app ls` on the window's machine.
+If an existing review conflicts with the requested input or destination,
+identify it and agree on a move or replacement before ending it. If Hunk has
+exited, reopen it in its available Neovim host at the intended destination.
+If both have closed, open the requested tab there.
 
-In an identified existing host, run `:HunkReview BASE HEAD` with the full
-resolved commit IDs. For a new destination, launch
-`nvim -c "HunkReview $base_oid $head_oid"` in the checkout:
+In an identified Neovim host, `:HunkReview` selects working-tree changes,
+`<leader>gD` selects staged changes, and `:HunkReview BASE HEAD` selects the
+exact range. For a new working-tree review tab, set `tab_label='Hunk Review'`
+and `hunk_command=HunkReview`. For an exact review, set
+`tab_label="review/$review_name"` and `hunk_command="HunkReview $base_oid $head_oid"`
+using the full resolved commit IDs. For a staged-only view, launch `nvim` in
+the checkout and select `<leader>gD` in that editor.
 
-- **Herdr app.** Use the `herdr-app` skill's recipe with that command. It
-  passes the launching shell's `PATH`, `EDITOR`, `VISUAL`, and `GIT_EDITOR`
-  explicitly so Hunk's `e` uses the configured editor even when the core
-  has a different default. Never type the command into a
-  shell with `hc send`.
+- **Rex.** Set `rex_session` to the full ID of the selected Rex session.
+  Open the requested tab in the selected checkout.
+
+  ```sh
+  checkout=$(git rev-parse --show-toplevel) || exit
+  rex window new -s "$rex_session" "$tab_label" -c "$checkout" --json -- \
+    nvim -c "$hunk_command"
+  ```
+
+  For background preparation, add `--focus=false` before `--`. Keep the
+  returned `.window_id` and `.block_ids[0]` with the Rex session ID.
+
+  For a review on another Rex host, check `rex hosts check --json` and
+  list its sessions with `rex -S "$host" ls --json`. Use the host's full
+  label, its session ID, and its absolute checkout path. Change directory
+  inside the remote command so a missing directory stops the launch.
+
+  ```sh
+  rex -S "$host" window new -s "$remote_session" "$tab_label" --json -- \
+    sh -c 'cd -- "$1" && exec nvim -c "$2"' sh "$checkout" "$hunk_command"
+  ```
+
+  Run the Git checks and all `hunk session` queries on the host that runs
+  Neovim.
+
+- **Herdr app.** Use the [Herdr app skill](../herdr-app/SKILL.md) to launch
+  `nvim -c "$hunk_command"` in the selected space and checkout. On the
+  window's machine, use `herdr-app do tab.new` with `--name "$tab_label"`
+  and the skill's argument array. Pass `--focus false` for background
+  preparation. From a remote machine, use the skill's `hc run` recipe with
+  the selected `herdr.space` label. Both routes pass `PATH`, `EDITOR`,
+  `VISUAL`, and `GIT_EDITOR` to Neovim. Record the resulting tab and terminal.
 - **Herdr TUI.** Create the tab without focus, then run Neovim in its pane:
 
   ```sh
   herdr tab create --workspace "$workspace_id" --cwd "$checkout" \
-    --label "review/$review_name" --no-focus
-  herdr pane run "$pane_id" "nvim -c \"HunkReview $base_oid $head_oid\""
+    --label "$tab_label" --no-focus
+  herdr pane run "$pane_id" "nvim -c \"$hunk_command\""
   ```
 
   Read `result.tab.tab_id`, `result.tab.label`, and `result.root_pane.pane_id`
@@ -112,24 +142,24 @@ resolved commit IDs. For a new destination, launch
   and run the command from the checkout.
 
 The configured Neovim adapter opens `hunk diff BASE...HEAD --watch --mode stack`.
-It validates two full lowercase, same-length commit IDs, not Git state or
-approval. Repeating the range reuses its toggle; changing it replaces the job
-in the same Tool Tab. Invalid arguments leave the current review intact.
+It validates two full lowercase, same-length commit IDs. Repeating the range
+toggles the existing Tool Tab. Changing the input replaces its Hunk process.
 `<leader>gd` resumes the checkout's current review after Editor Handoff and
-defaults to working-tree changes when none is running. Argument-free
-`:HunkReview` explicitly selects working-tree changes; `<leader>gD` selects
-staged changes. Changing any review input ends the old review; preserve its
-notes first and verify the new snapshot. Hunk's `e` returns to this host
-Neovim with project language tooling.
+defaults to working-tree changes when none is running. Preserve live notes
+before changing inputs. Hunk's `e` returns to this Neovim host.
 
 ## 3. Verify the session and publish the Review Branch
 
-A launched pane does not prove the review is ready. Inspect the live Hunk list
-until the intended session registers (use a bounded wait, normally ten
-seconds). Verify `cwd`, `repoRoot`, and `sourceLabel` identify the selected
-checkout, `inputKind` is `vcs`, and structured `review.base` and `review.head`
-equal the resolved full commit IDs. The title may abbreviate revisions; it is
-a display label, not proof of snapshot identity. Stop if the structured
+Inspect `hunk session list --json` until the intended session registers
+(use a bounded wait, normally ten seconds). Verify that `cwd`, `repoRoot`,
+and `sourceLabel` identify the selected checkout and that `inputKind` is
+`vcs`. For a working-tree or staged view, verify the intended input and the
+files shown with `hunk session get "$session_id" --json` and
+`hunk session review "$session_id" --json`. This completes a request to open
+the uncommitted diff.
+
+For a committed snapshot, verify that structured `review.base` and
+`review.head` equal the resolved full commit IDs. Stop if the structured
 revision fields are missing, or on mismatch, ambiguity, unavailable
 presentation, or timeout; close only a tab created by this failed attempt.
 
@@ -155,10 +185,15 @@ herdr notification show "Tab ready: $tab_label" \
   --body "Workspace $workspace_id, tab $tab_id" --sound done
 ```
 
-For a requested walkthrough, first show the review's tab or window and focus
-its editor pane: in Herdr app, follow the `herdr-app` skill; in Herdr TUI, use
-`herdr tab focus`; in tmux, select the verified window and pane. Then navigate
-inside that exact Hunk session:
+For a requested walkthrough in Rex, use
+`rex focus -s "$rex_session" "$review_block"` with the verified editor block
+on the selected host.
+If the user asks to show the session on a particular device, follow the Rex
+skill's `session.select` client action with the verified session and window
+IDs. In Herdr app, focus the verified editor on the window's machine with
+`herdr-app do pane.focus --terminal "$review_terminal"`. In Herdr TUI use
+`herdr tab focus`, and in tmux select the verified window and pane.
+Then navigate inside the exact Hunk session.
 
 ```sh
 hunk session navigate "$session_id" --file "$path" --new-line "$line" --json
@@ -169,6 +204,10 @@ each important change, show the relevant validation evidence and its limits,
 and give the user time to inspect before moving on.
 
 ## 4. Review and record findings
+
+To read comments the user left in the live review, run
+`hunk session comment list "$session_id" --type user --json`. Report the
+comment text with its file and line or hunk when available.
 
 Review the whole change set: correctness, failure paths, tests, scope, and
 documentation that the change makes stale. Add every actionable finding to
@@ -193,10 +232,11 @@ to break the change rather than summarize it:
   the project's validation commands, but not the author's reasoning or
   expected conclusions. Keep it read-only and forbid it from starting further
   agents.
-- In Herdr app, prefer an `hc` reviewer template from `hc templates`, started
-  as the `herdr-app` and `hc --skill` guides describe. Otherwise use the
-  harness's own subagent mechanism. If neither exists, review cold yourself
-  and say so.
+- In Rex, use the harness's independent reviewer or, when the user wants
+  a visible reviewer, launch the chosen agent in its own Rex tab rooted in
+  the checkout. Keep the review pane available for the user. In Herdr app,
+  use its reviewer template through the `herdr-app` skill. If an independent
+  reviewer is unavailable, review cold yourself and say so.
 - Ask it to look for incorrect behavior, unhandled failure paths, missing or
   misleading tests, scope beyond the request, and documentation drift, each
   with a concrete failing scenario.

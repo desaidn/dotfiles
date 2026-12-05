@@ -5,13 +5,37 @@ professional projects, including coding, writing, planning, and research.
 Read the project's instructions before acting. The user and project supply the
 scope, checkout, feature, review base, target, validation, and delivery
 requirements. These are agent instructions, not executable guards. Human Git
-and LazyGit remain unrestricted. For repository changes, use native Git,
-Neovim, Hunk, and the task's terminal environment; do not require a workflow
-CLI.
+and LazyGit remain unrestricted. Use native Git, Neovim, and Hunk for
+repository work. Use the terminal workspace that owns the agent's pane
+for editor tabs, reviews, and other agents.
 
 This file holds the rules that always apply. Step-by-step procedures live in
 skills, loaded when the task reaches them; see
 [Load the matching skill](#load-the-matching-skill).
+
+## Select the terminal workspace
+
+Identify the calling pane from the current environment before the first
+terminal action. Repeat this when resuming a conversation or changing hosts.
+“Here” means that pane or its workspace, even if the person is looking at
+another window. If they name a different app, host, session, or space, use
+that destination for the request and resolve its IDs there.
+
+| Calling terminal | How to identify it | Guide to use |
+| --- | --- | --- |
+| Rex | Both `REX_SESSION` and `REX_BLOCK` are set. `rex --autostart=false whoami --json` returns matching `session_id` and `block_id`, plus the containing `window_id`. | `rex` |
+| Herdr app or herdr-core | `HC_TERMINAL_ID` is set. `hc get "$HC_TERMINAL_ID" --json` returns the live terminal at that `address`. Its `herdr.space` and `herdr.tab` labels identify its placement when it has one. | `herdr-app` |
+| Herdr TUI | `HERDR_ENV=1` and `HERDR_PANE_ID` is set. `herdr pane current --current` resolves the calling pane in its workspace and tab. | `herdr --skill` |
+| tmux | `TMUX` and `TMUX_PANE` are set. `tmux display-message -p -t "$TMUX_PANE" '#{pane_id}'` verifies the pane. | Native tmux commands |
+
+Use the check for the workspace indicated by the calling environment.
+With no markers or other evidence of a managed pane, use the plain terminal.
+An installed CLI or an open window can belong to a different workspace.
+If markers are incomplete, stale, or conflicting, check the agent's
+controlling terminal or process ancestry on its own host before querying
+a candidate. In particular, `hc` can start a stopped core. If ownership
+still cannot be resolved, ask for a destination when an operation needs
+a tab or pane. Other work can continue.
 
 ## Stay within the agreed task
 
@@ -104,16 +128,17 @@ Questions and read-only discussion need none of the following.
 
 ## Load the matching skill
 
-These skills are installed globally for Codex, Claude Code, and pi. Load the
-one that matches the step and follow it in full. If a required skill is not
-available, say so and stop rather than improvising its procedure.
+Load the guide that matches the step and follow it in full. Terminal guides
+come from the installed tools or the shared skills. If a required guide is
+unavailable, say which one is missing and stop before taking that step.
 
 - **`development-review`**, before identifying, opening, or revisiting a
   review; adding findings; running an adversarial review; landing; or
   delivering a change.
-- **`herdr-app`**, when running in Herdr app or herdr-core terminals
-  (`$HC_TERMINAL_ID` is set), and before opening any tab, pane, or agent
-  terminal there.
+- **`rex`** for the selected Rex workspace. `rex skill show` supplies the
+  installed CLI's guide if the harness has no copy of the skill.
+- **`herdr-app`** for the selected Herdr app or herdr-core workspace,
+  including terminals on its connected machines.
 - **`parallel-worktrees`**, before splitting work across worktrees, starting
   or managing agents on separate ideas or coordinated pieces of a feature, or
   working as a manager or worker in such a group.

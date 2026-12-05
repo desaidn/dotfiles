@@ -2,11 +2,9 @@
 
 Part of [dotfiles](../README.md).
 
-Herdr TUI is on the shelf: it stays installed and configured as an
-alternative to [Herdr app](../herdr-app/README.md), which is now the daily
-workspace. Use it from Ghostty on macOS or from an SSH shell when chosen. The
-TUI has its own server, state, and `herdr` CLI, separate from Herdr app's core
-and `hc`.
+Launch Herdr TUI from Ghostty on macOS or from an SSH shell. The TUI has its own
+server, state, and `herdr` CLI. [Herdr app](../herdr-app/README.md) uses
+herdr-core and `hc`.
 
 Running the Herdr TUI with `herdr` starts or
 attaches to the persistent workspace, and `Ctrl-b q` detaches without stopping

@@ -1,6 +1,7 @@
 # tmux
 
-The retained fallback and compatibility multiplexer in [dotfiles](../README.md). Herdr app is the normal daily workspace manager; start tmux directly when a tmux-specific workflow is needed rather than nesting it inside Herdr.
+Tmux is the fallback multiplexer in [dotfiles](../README.md). Start it as a
+top-level session when you need a tmux-specific workflow.
 
 The version floor lives in the
 [root dependency inventory](../AGENTS.md#homebrew-applications). The

@@ -1,10 +1,9 @@
 # Herdr app
 
-Follow the [repository guidance](../AGENTS.md). Herdr app is the daily
-workspace. [README.md](README.md) is the front page; the
-[keyboard recipe](mods/keyboard-guide/RECIPE.md) owns detailed usage and
-standalone installation. This file owns development constraints, file
-ownership, and validation.
+Follow the [repository guidance](../AGENTS.md). [README.md](README.md)
+covers Herdr app setup. The [keyboard recipe](mods/keyboard-guide/RECIPE.md)
+owns detailed usage and standalone installation. This file owns development
+constraints, file ownership, and validation.
 
 Homebrew owns the macOS app; the app installs and updates Herdr
 core, including the `hc` copy it places on SSH-connected machines. Do not

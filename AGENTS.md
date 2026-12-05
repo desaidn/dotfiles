@@ -232,17 +232,12 @@ Python the repository's automation language.
 
 ## Workflow constraints
 
-Herdr app is the daily setup, on macOS and in spaces on SSH-connected Linux
-machines. Ghostty with Herdr TUI and Rex stay installed and configured on the
-shelf: keep their configuration working, but do not describe or design for them
-as the default.
-
-Herdr app, Herdr TUI, and tmux are top-level alternatives. Use the task's
-running environment for editor and review tabs; do not nest tmux inside either
-Herdr environment. Usage is documented in the [Herdr app](herdr-app/README.md),
-[Herdr](herdr/README.md), and [tmux](tmux/README.md) guides. Agents operating
-Herdr app or `hc` use the shared
-[`herdr-app` skill](docs/agents/skills/herdr-app/SKILL.md).
+[Rex](rex/README.md) and [Herdr app](herdr-app/README.md) both host the
+development workflow. The macOS installer provisions Herdr app. Install Rex
+separately. Start the chosen workspace manager directly. The
+[shared workflow selects the calling workspace](docs/agents/development-workflow.md#select-the-terminal-workspace)
+for editor tabs, Hunk reviews, and agent panes, including when the task uses
+[Herdr TUI](herdr/README.md) or [tmux](tmux/README.md).
 
 ### Git Operations
 
@@ -264,13 +259,12 @@ before branch, review, or landing operations. It owns the always-loaded rules �
 checkout, WIP, review, approval, and landing (`CONTEXT.md` defines the terms,
 including Workflow Exception) — and points to the
 [`development-review` skill](docs/agents/skills/development-review/SKILL.md)
-for the review, landing, and delivery procedure, to the
-[`herdr-app` skill](docs/agents/skills/herdr-app/SKILL.md) for Herdr app, and
-to the [`parallel-worktrees` skill](docs/agents/skills/parallel-worktrees/SKILL.md)
-for coordinated work across worktrees. Carry
-out their checks directly with Git, Neovim, Hunk, and the task's terminal
-environment; no workflow executable is required. All three skills are installed
-as global guidance for all three harnesses; see
+for review, landing, and delivery. Follow the terminal guide selected by
+that workflow and the
+[`parallel-worktrees` skill](docs/agents/skills/parallel-worktrees/SKILL.md)
+for coordinated work across worktrees. The repository installs its three
+shared skills for all three harnesses. Rex supplies its own skill.
+See
 [ADR 0016](docs/adr/0016-split-the-agent-workflow-into-rules-and-skills.md) and
 [ADR 0017](docs/adr/0017-run-parallel-work-from-a-clean-root-checkout.md).
 Keep the shared workflow and global skills free of employer-internal tool,
@@ -312,7 +306,7 @@ restate the workflow's rules here or in other repo docs; link to it.
 - **Shell ↔ Editor**: Fish and zsh own the global editor contract (`EDITOR`, `VISUAL`, and `GIT_EDITOR` all point to `nvim`)
 - **Terminal tool ↔ Editor**: flatten.nvim handles editor handoff from nested `nvim` calls back into the host Neovim; the shared terminal-tool module owns the opaque source marker and post-handoff policy while preserving the shell-owned `EDITOR` contract
 - **Neovim ↔ Terminal tools**: Neovim-owned terminal tools use `nvim/lua/custom/lib/terminal_tool.lua`: one persistent Tool Tab per selected tool instance, singleton by default and keyed by canonical Git checkout root for Hunk, with flatten.nvim for Editor Handoff and host tmux prefix and pane navigation kept upstream when using the fallback
-- **Shell ↔ Workspace manager**: Herdr app (and shelved Ghostty) launch the system shell; interactive zsh hands off to Fish with `exec fish`; Herdr app is the daily workspace, with Herdr TUI or tmux started directly when chosen
+- **Shell ↔ Workspace manager**: Interactive zsh hands off to Fish with `exec fish` in both Rex and Herdr app.
 - **Runtime Management**: Mise owns language runtimes; Mason owns editor tooling
 - **Keybinding Constraints**: Option/Alt is reserved for FlashSpace workspace management; terminal shortcuts use Cmd or Ctrl modifiers instead, and Ghostty keeps its native word-navigation shortcuts. Herdr app uses `Ctrl-b` as its single command entry point; terminal clipboard and text-editing shortcuts remain native. See the [Herdr app key guide](herdr-app/README.md#keys).
 
@@ -333,8 +327,7 @@ global instruction locations:
 | Claude Code | `~/.claude/rules/development-workflow.md` | Fixed global rules location                                        |
 
 The harnesses load these instructions automatically. All links share one
-source, so editing the workflow updates the installed instructions. No Herdr
-plugin or separate workflow executable is required. Harness
+source, so editing the workflow updates the installed instructions. Harness
 binaries remain optional and are installed separately; the links are created
 even when a harness is not installed yet.
 
@@ -353,6 +346,9 @@ harness, and agents load a skill only when its description matches the task:
 | [`development-review`](docs/agents/skills/development-review/SKILL.md) | Review, findings, adversarial review on request, approval, landing, and optional delivery as a code review submission or GitHub pull request, with one procedure on every machine                               |
 | [`herdr-app`](docs/agents/skills/herdr-app/SKILL.md)                   | Driving Herdr app and `hc`: finding the agent's machine and tab, showing a tab when asked, starting and messaging agents, and harness-specific pitfalls                                                         |
 | [`parallel-worktrees`](docs/agents/skills/parallel-worktrees/SKILL.md) | Running parallel worktrees from a clean root checkout: independent ideas, or a manager and workers on a coordinated feature with a canonical WIP branch, review pieces, testing, recovery, handoff, and cleanup |
+
+Rex manages its `rex` skill and supported harness hooks separately. See
+[Rex setup](rex/README.md#setup) for installation and status commands.
 
 An existing skill with the same name, or a redirected skill directory, stops
 installation so that personal skills stay active. Repository-scoped skills

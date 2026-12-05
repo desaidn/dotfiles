@@ -81,7 +81,7 @@ The exact revision explicitly chosen as the comparison point for a Review Snapsh
 _Avoid_: Inferred mainline, default branch, landing destination
 
 **Review Flow**:
-A source-read-only workflow that presents either WIP or an External Change Set through the same Herdr, Neovim, Hunk, and Agent Review Loop.
+A source-read-only workflow that presents WIP or an External Change Set in a Neovim-hosted Hunk session for the Agent Review Loop. The selected terminal workspace hosts the editor tab.
 _Avoid_: WIP workflow, development workflow, landing flow
 
 **Review Snapshot**:
