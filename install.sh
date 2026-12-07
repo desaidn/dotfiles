@@ -108,6 +108,7 @@ SKILL_SOURCES=(
     docs/agents/skills/development-review
     docs/agents/skills/herdr-app
     docs/agents/skills/parallel-worktrees
+    docs/agents/skills/writing
 )
 SKILL_CONTAINERS=(
     .agents/skills

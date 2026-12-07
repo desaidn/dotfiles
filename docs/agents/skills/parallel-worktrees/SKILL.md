@@ -149,7 +149,7 @@ its previous pane if it still exists, label the new pane, and update the
 briefs if its session changed.
 
 ```sh
-rex block rename -s "$REX_SESSION" "$REX_BLOCK" "$feature-manager"
+rex block rename -s "$REX_BLOCK" "$REX_BLOCK" "$feature-manager"
 ```
 
 To start an agreed worker, set `worktree` to its absolute checkout path and

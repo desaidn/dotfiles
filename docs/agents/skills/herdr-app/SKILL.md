@@ -64,13 +64,16 @@ Do not switch the visible tab or focus unless asked.
 
 ```sh
 argv=$(jq -cn --args '$ARGS.positional' env "PATH=$PATH" \
-  "EDITOR=${EDITOR:-nvim}" "VISUAL=${VISUAL:-${EDITOR:-nvim}}" \
-  "GIT_EDITOR=${GIT_EDITOR:-${EDITOR:-nvim}}" nvim -c "HunkReview BASE HEAD")
+  EDITOR=nvim VISUAL=nvim GIT_EDITOR=nvim nvim -c "HunkReview BASE HEAD")
 herdr-app do tab.new --space "$space" --name "review/feature" \
   --folder "$checkout" \
   --argv "$argv"
 herdr-app ls                      # confirm the new tab and its terminal
 ```
+
+Set the editor variables to `nvim` rather than copying them from your own
+environment: some harnesses set `GIT_EDITOR=true`, and a terminal started
+outside an interactive shell may have no editor or the system default.
 
 **On a remote machine**, start the program with `hc` and label it with your
 own space. Without `herdr.tab`, the app gives it a new tab in that space:
@@ -79,8 +82,7 @@ own space. Without `herdr.tab`, the app gives it a new tab in that space:
 space=$(hc get "$HC_TERMINAL_ID" --json | jq -r '.labels["herdr.space"]')
 hc run --bg --name review-feature --outlive-parent --no-notify \
   --cwd "$checkout" --label "herdr.space=$space" \
-  -- env "PATH=$PATH" "EDITOR=${EDITOR:-nvim}" \
-  "VISUAL=${VISUAL:-${EDITOR:-nvim}}" "GIT_EDITOR=${GIT_EDITOR:-${EDITOR:-nvim}}" \
+  -- env "PATH=$PATH" EDITOR=nvim VISUAL=nvim GIT_EDITOR=nvim \
   nvim -c "HunkReview BASE HEAD"
 ```
 

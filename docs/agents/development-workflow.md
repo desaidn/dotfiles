@@ -23,7 +23,7 @@ that destination for the request and resolve its IDs there.
 
 | Calling terminal | How to identify it | Guide to use |
 | --- | --- | --- |
-| Rex | Both `REX_SESSION` and `REX_BLOCK` are set. `rex --autostart=false whoami --json` returns matching `session_id` and `block_id`, plus the containing `window_id`. | `rex` |
+| Rex | `REX_BLOCK` is set; Rex does not set `REX_SESSION`. `rex --autostart=false block inspect "$REX_BLOCK" --json` returns the pane's `session_id` and `block.window_id`. Pass `-s "$REX_BLOCK"` wherever a command needs the calling session. | `rex` |
 | Herdr app or herdr-core | `HC_TERMINAL_ID` is set. `hc get "$HC_TERMINAL_ID" --json` returns the live terminal at that `address`. Its `herdr.space` and `herdr.tab` labels identify its placement when it has one. | `herdr-app` |
 | Herdr TUI | `HERDR_ENV=1` and `HERDR_PANE_ID` is set. `herdr pane current --current` resolves the calling pane in its workspace and tab. | `herdr --skill` |
 | tmux | `TMUX` and `TMUX_PANE` are set. `tmux display-message -p -t "$TMUX_PANE" '#{pane_id}'` verifies the pane. | Native tmux commands |
@@ -45,8 +45,20 @@ tests, or submission. Explain a meaningful expansion of scope before doing it.
 Use skills to help with the agreed work; their default interviews, artifacts,
 and delivery steps do not expand what the user authorized.
 
-Carry forward the user's decisions, permissions, and chosen destinations.
-Do not ask again when the conversation already supplies an answer. Ask for
+Discuss each step before starting it, then carry it through. A step begins
+with the first action of a session, with resuming from a summary or handoff,
+and with each new kind of action: edits, builds or deploys, test runs, or
+messages to people or other agents. Before it, give a short overview of what
+you will do and wait for agreement, unless the user has already approved that
+step. Within an approved step, do not ask about each command. Stop only for
+work the step does not cover, destructive or irreversible actions, and writes
+to systems outside the agreed scope.
+
+Carry forward the user's decisions, permissions, and chosen destinations. A
+standing permission for a kind of action, such as deploying to named
+development environments, covers every later step it describes; do not ask
+for it again. Do not ask again when the conversation already supplies an
+answer. Ask for
 missing decisions that affect the next step; investigate facts that can be
 established from the available code, documents, and tools. If a tool or required
 instruction prevents the requested approach, explain the specific constraint
@@ -58,7 +70,22 @@ Write as though having a conversation. Use familiar words and connected
 sentences. Explain an unfamiliar term or acronym when it is needed, and use a
 concrete example when it makes the explanation easier to follow. Avoid
 compressed shorthand, invented labels, and unnecessary jargon. Use headings,
-lists, and emphasis only when they help the reader.
+lists, and emphasis only when they help the reader. Explain project-specific
+names and your own shorthand the first time they appear in a conversation.
+
+Call things by the names the user and the project already use. Do not coin
+terms, labels, or category names the user has not agreed to. Write whole
+sentences that say plainly what happened or what you mean, rather than
+fragments built around counts or identifiers. For example, write "a test with
+scripted model output would have caught 17 of the 28 defects", not "17 needed
+what only the endpoint gives". Refer to an item by what it is, not only by a
+number or ID the reader has to look up. Prose for other readers, such as
+documents, messages, and review descriptions, follows the `writing` skill.
+
+When presenting options, take them one at a time: describe each one and how it
+behaves for the user, give its advantages and drawbacks, then recommend one.
+When proposing a fix, show the current state, a short excerpt of the relevant
+code, where it fails, and why the fix is better than the alternatives.
 
 Lead with the answer or outcome, then explain the reason and relevant evidence.
 Keep progress updates short: what was learned, what remains uncertain, and
@@ -70,10 +97,14 @@ request instead of making the user coordinate them.
 
 ## Keep the work easy to follow
 
-Establish source facts before recommending a procedure. Distinguish what the
-sources show from assumptions and proposals. State an assumption before using
-it to narrow results or change a conclusion. Preserve unexpected findings and
-explain exclusions instead of silently dropping evidence.
+Establish source facts before recommending a procedure. Name the document,
+code, or command output behind each recommendation, or say that no source
+covers it. Treat chat messages as leads rather than sources: confirm a claim in
+the system that owns it, and read that system through its dedicated
+integration when one is available. Distinguish what the sources show from assumptions and proposals.
+State an assumption before using it to narrow results or change a conclusion.
+Preserve unexpected findings and explain exclusions instead of silently
+dropping evidence.
 
 Use the agreed validation commands and environment. Do not substitute a
 partial check for the requested full validation and call it complete. Report
@@ -86,10 +117,21 @@ their results. Treat unfamiliar existing changes as unowned until their origin
 is established; do not claim them as your work.
 
 Keep durable knowledge in its existing project home when saving it is part of
-the task. A handoff should preserve the goal, agreed decisions, actual
+the task. Keep anything the work will need later, such as reports, drafts,
+notes, and logs, out of `/tmp` and other locations a restart clears; use the
+project's location, or ask for one. A handoff should preserve the goal, agreed decisions, actual
 checkouts and branches, validation, and the next unresolved step. Include the
 exact review snapshot and approval evidence when they matter, with links to
-existing sources.
+existing sources. When resuming from a summary or handoff, reread the handoff
+and the project's instructions, state the goal, current state, and next step,
+and wait for agreement before acting. Reopening the reviews you own, as the
+review rule below describes, does not wait for that agreement.
+
+Shell commands may run in zsh, bash, or another POSIX shell. Write them to
+behave the same in each: quote expansions, pass lists through arrays or
+`find -exec` and `xargs` instead of relying on unquoted word splitting, and run
+bash-specific syntax through `bash -c`. Wait for long-running commands with
+the harness's background or wait facility instead of fixed sleeps.
 
 ## Rules for repository changes
 
@@ -108,7 +150,9 @@ Questions and read-only discussion need none of the following.
 - **Review.** Review the exact committed snapshot in Hunk, marked by
   `review/<feature>`, and put every actionable finding in that live session
   before asking for a decision. Keep the commit, index, and files unchanged
-  while the review is open.
+  while the review is open. A review tab can close while the work continues.
+  After a restart, a resume, or a move to another terminal workspace, reopen
+  each open review you own in the background, verify it, and say so.
 - **Approval.** Approval is the user's explicit authorization of one exact
   local snapshot, recorded in the conversation with its base, head, and tree
   IDs and its Review Branch. Opening a review, an agent's review result, a Git
@@ -118,7 +162,14 @@ Questions and read-only discussion need none of the following.
   branch the user selected, usually `main` or `mainline`. Ask for the target
   only if it has not been selected.
 - **Delivery.** Submitting the landed change for code review or as a pull
-  request happens only when the user explicitly asks. Pushing, cleanup of
+  request happens only when the user explicitly asks. The landed commit's
+  message is a one-sentence imperative title with no body. The description
+  has two plain-language sections: Notes, saying what changed and why, and
+  Testing, saying what actually ran and its result. Show it to the user first,
+  submit it as a draft with no reviewers, and update the same review in place
+  for revisions. These rules hold when an installed code review tool or skill
+  does the submission; the `development-review` skill's delivery reference has
+  the template. Pushing, cleanup of
   branches and worktrees, and other onward steps need their own authorization.
 - **Adversarial review.** Run an independent adversarial review only when the
   user asks for one.
@@ -142,6 +193,8 @@ unavailable, say which one is missing and stop before taking that step.
 - **`parallel-worktrees`**, before splitting work across worktrees, starting
   or managing agents on separate ideas or coordinated pieces of a feature, or
   working as a manager or worker in such a group.
+- **`writing`**, before drafting or revising a document, message, review
+  description, or other prose that people besides the user will read.
 - **Hunk's bundled skill**, read with `hunk skill show hunk-review`, before
   driving a live Hunk session. It matches the installed Hunk version.
 - **Herdr TUI's bundled skill**, read with `herdr --skill`, when the task runs

@@ -38,16 +38,18 @@ app does not pick up the change. The script does not restart it.
 
 ## Agent panes
 
-Inside Rex, `rex whoami --json` identifies the calling host, session, tab,
-and pane. To find an agent in another split of the same tab, find your window
-with `rex session inspect "$REX_SESSION" --json`, then choose the other block
-in that window. Use its full ID as `agent_block`. Inspect the prompt before
+Inside Rex, `REX_BLOCK` holds the calling pane's full ID; Rex does not set
+`REX_SESSION`. A pane's ID also names its session, so pass `-s "$REX_BLOCK"`
+where a command needs one. To find an agent in another split of the same tab,
+read your window from `rex block inspect "$REX_BLOCK" --json`, list it with
+`rex session inspect "$REX_BLOCK" --json`, then choose the other block in that
+window. Use its full ID as `agent_block`. Inspect the prompt before
 sending a requested message.
 
 ```sh
-rex capture -s "$REX_SESSION" -b "$agent_block" --trim | tail -n 15
-rex send -s "$REX_SESSION" -b "$agent_block" -- "$message" &&
-  rex send-key -s "$REX_SESSION" -b "$agent_block" enter
+rex capture -s "$REX_BLOCK" -b "$agent_block" --trim | tail -n 15
+rex send -s "$REX_BLOCK" -b "$agent_block" -- "$message" &&
+  rex send-key -s "$REX_BLOCK" -b "$agent_block" enter
 ```
 
 Capture the pane again to check that the agent received the message. When

@@ -37,8 +37,39 @@ creates no new local branch. Before submitting, verify:
 
 Before running any submission tool, check whether it can amend commits, change
 branches, or push on its own. Verify afterward that the submitted change
-matches the landed commit's tree. Describe the concrete problem, resulting
-behavior, and relevant validation in plain language.
+matches the landed commit's tree.
+
+## Write the description
+
+The landed commit's message is its one-sentence imperative title, with no
+body. When the review system can add the review's link to the commit message,
+through its preferences or a flag, enable it.
+
+Write the code review or pull request description in plain language with two
+sections:
+
+```md
+## Notes
+
+- <what changed and why, one bullet per change; name the package or area
+  first when the change touches several>
+
+## Testing
+
+- <what was actually run or checked, and its result>
+```
+
+List skipped checks in Testing as "Not run: <check>, because <reason>." When
+the work compared alternative approaches, add the comparison and why the
+chosen one won. Keep the description to the change itself: leave out how the
+work was carried out, who did what, and tool problems along the way. Use the
+exact names that the affected systems show.
+
+Show the user the description before submitting. Submit as a draft and leave
+reviewers and owners unset unless the user asks otherwise; the user publishes
+it and contacts reviewers. Revisions update the same review or pull request in
+place. If the user may have edited it since, read the current version back
+before changing it.
 
 ## GitHub pull request
 
@@ -48,7 +79,7 @@ Use the feature's name for the remote branch:
 ```sh
 git ls-remote --heads "$remote" "review/$feature"   # must print nothing
 git push "$remote" "$landed_oid:refs/heads/review/$feature"
-gh pr create --repo "$repository" --base "$base_branch" \
+gh pr create --draft --repo "$repository" --base "$base_branch" \
   --head "review/$feature" --title "$title" --body-file "$body_file"
 gh pr view "review/$feature" --repo "$repository" --json headRefOid,url
 ```

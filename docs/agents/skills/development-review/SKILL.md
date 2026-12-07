@@ -59,9 +59,9 @@ review. A Review Branch is a snapshot marker, never a second working branch.
 Use the workspace and host selected by the [development workflow](../../development-workflow.md#select-the-terminal-workspace).
 For “open the review here,” use the calling Rex session or Herdr app space.
 An explicit destination takes precedence. Use the selected workspace's guide
-to resolve its native IDs. In Rex, the installed skill or `rex skill show`
-describes `rex ls --json` for a named session and
-`rex session inspect "$rex_session" --json` for its focused pane.
+to resolve its native IDs. In Rex, set `rex_session="$REX_BLOCK"` for the
+calling session, because a pane's full ID also names its session. For a named
+session, the installed skill or `rex skill show` describes `rex ls --json`.
 
 A request to open a tab or give a walkthrough authorizes showing that tab.
 For background preparation, preserve the person's focus. Leave later tab
@@ -94,12 +94,15 @@ and `hunk_command=HunkReview`. For an exact review, set
 using the full resolved commit IDs. For a staged-only view, launch `nvim` in
 the checkout and select `<leader>gD` in that editor.
 
-- **Rex.** Set `rex_session` to the full ID of the selected Rex session.
-  Open the requested tab in the selected checkout.
+- **Rex.** Use the `rex_session` selected above. Open the requested tab in the
+  selected checkout. Rex starts the command from a login shell, which does not
+  read `~/.zshrc`, so pass the editor variables explicitly; otherwise Hunk's
+  edit key can open the system default editor.
 
   ```sh
   checkout=$(git rev-parse --show-toplevel) || exit
-  rex window new -s "$rex_session" "$tab_label" -c "$checkout" --json -- \
+  rex window new -s "$rex_session" "$tab_label" -c "$checkout" \
+    --env EDITOR=nvim --env VISUAL=nvim --env GIT_EDITOR=nvim --json -- \
     nvim -c "$hunk_command"
   ```
 
@@ -112,7 +115,8 @@ the checkout and select `<leader>gD` in that editor.
   inside the remote command so a missing directory stops the launch.
 
   ```sh
-  rex -S "$host" window new -s "$remote_session" "$tab_label" --json -- \
+  rex -S "$host" window new -s "$remote_session" "$tab_label" \
+    --env EDITOR=nvim --env VISUAL=nvim --env GIT_EDITOR=nvim --json -- \
     sh -c 'cd -- "$1" && exec nvim -c "$2"' sh "$checkout" "$hunk_command"
   ```
 
@@ -124,8 +128,8 @@ the checkout and select `<leader>gD` in that editor.
   window's machine, use `herdr-app do tab.new` with `--name "$tab_label"`
   and the skill's argument array. Pass `--focus false` for background
   preparation. From a remote machine, use the skill's `hc run` recipe with
-  the selected `herdr.space` label. Both routes pass `PATH`, `EDITOR`,
-  `VISUAL`, and `GIT_EDITOR` to Neovim. Record the resulting tab and terminal.
+  the selected `herdr.space` label. Both routes pass `PATH` and set `EDITOR`,
+  `VISUAL`, and `GIT_EDITOR` to `nvim`. Record the resulting tab and terminal.
 - **Herdr TUI.** Create the tab without focus, then run Neovim in its pane:
 
   ```sh
@@ -222,6 +226,15 @@ Use `--old-line` for removed code, and `hunk session comment apply` for a
 batch. Keep HEAD, index, and files unchanged while review is open. Hunk notes
 belong to its live process; conversation summaries must capture the findings
 and decision needed for continuity, not assume notes survive process exit.
+
+A review tab can exit while the conversation continues. Before asking for
+approval or pointing the user to a review, run `hunk session get` for the
+recorded session and confirm it is still live with the same base and head.
+If it has exited, reopen the same snapshot (section 2), verify it again
+(section 3), and re-add the recorded findings. Never ask for approval without
+a live, verified review. After a restart, a resume, or a move to another
+terminal workspace, do this for every open review you own without waiting to
+be asked: open each in the background and tell the user where it is.
 
 ## 5. Adversarial review, only when asked
 
