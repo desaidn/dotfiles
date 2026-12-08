@@ -66,9 +66,10 @@ before choosing a substitute.
 
 ## Communicate clearly
 
-Write as though having a conversation. Use familiar words and connected
-sentences. Explain an unfamiliar term or acronym when it is needed, and use a
-concrete example when it makes the explanation easier to follow. Avoid
+Explain things in simple terms without jargon. Write as though having a
+conversation. Use familiar words and connected sentences. Explain an
+unfamiliar term or acronym when it is needed, and use a concrete example when
+it makes the explanation easier to follow. Avoid
 compressed shorthand, invented labels, and unnecessary jargon. Use headings,
 lists, and emphasis only when they help the reader. Explain project-specific
 names and your own shorthand the first time they appear in a conversation.
