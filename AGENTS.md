@@ -264,7 +264,8 @@ that workflow and the
 [`parallel-worktrees` skill](docs/agents/skills/parallel-worktrees/SKILL.md)
 for coordinated work across worktrees, and the
 [`writing` skill](docs/agents/skills/writing/SKILL.md) for prose other people
-read. The repository installs its four shared skills for all three harnesses. Rex supplies its own skill.
+read, and the [`coding` skill](docs/agents/skills/coding/SKILL.md) for code
+and its comments. The repository installs its five shared skills for all three harnesses. Rex supplies its own skill.
 See
 [ADR 0016](docs/adr/0016-split-the-agent-workflow-into-rules-and-skills.md) and
 [ADR 0017](docs/adr/0017-run-parallel-work-from-a-clean-root-checkout.md).
@@ -344,6 +345,7 @@ harness, and agents load a skill only when its description matches the task:
 
 | Skill                                                                  | Purpose                                                                                                                                                                                                         |
 | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`coding`](docs/agents/skills/coding/SKILL.md)                         | Code and its comments: reading dependency documentation first, raising tradeoffs, functional layered design, errors as data, the codebase ontology, reuse, comment conventions, and durable links               |
 | [`development-review`](docs/agents/skills/development-review/SKILL.md) | Review, findings, adversarial review on request, approval, landing, and optional delivery as a code review submission or GitHub pull request, with one procedure on every machine                               |
 | [`herdr-app`](docs/agents/skills/herdr-app/SKILL.md)                   | Driving Herdr app and `hc`: finding the agent's machine and tab, showing a tab when asked, starting and messaging agents, and harness-specific pitfalls                                                         |
 | [`parallel-worktrees`](docs/agents/skills/parallel-worktrees/SKILL.md) | Running parallel worktrees from a clean root checkout: independent ideas, or a manager and workers on a coordinated feature with a canonical WIP branch, review pieces, testing, recovery, handoff, and cleanup |

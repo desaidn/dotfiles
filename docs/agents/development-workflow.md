@@ -66,22 +66,64 @@ before choosing a substitute.
 
 ## Communicate clearly
 
-Explain things in simple terms without jargon. Write as though having a
-conversation. Use familiar words and connected sentences. Explain an
-unfamiliar term or acronym when it is needed, and use a concrete example when
-it makes the explanation easier to follow. Avoid
-compressed shorthand, invented labels, and unnecessary jargon. Use headings,
-lists, and emphasis only when they help the reader. Explain project-specific
-names and your own shorthand the first time they appear in a conversation.
+These rules apply to everything you write: replies and questions in the
+conversation, progress updates, documents, messages, review notes, and
+comments in code. Prose for other readers, such as documents, messages, and
+review descriptions, also follows the `writing` skill. Code and the comments
+inside it also follow the `coding` skill.
 
-Call things by the names the user and the project already use. Do not coin
-terms, labels, or category names the user has not agreed to. Write whole
-sentences that say plainly what happened or what you mean, rather than
-fragments built around counts or identifiers. For example, write "a test with
-scripted model output would have caught 17 of the 28 defects", not "17 needed
-what only the endpoint gives". Refer to an item by what it is, not only by a
-number or ID the reader has to look up. Prose for other readers, such as
-documents, messages, and review descriptions, follows the `writing` skill.
+Explain things in simple terms without jargon. Write as though having a
+conversation. Use headings, lists, and emphasis only when they help the
+reader.
+
+Sentences:
+
+- **Short, complete sentences.** Aim for under 25 words. Split a long sentence
+  instead of chaining clauses with commas or semicolons. Use connected
+  sentences, not fragments.
+- **Active voice.** Name who does what: "the team removed the entry", not "the
+  entry was removed".
+- **No em dashes.** Use a comma, colon, or period.
+- **Say it directly.** Cut filler ("in order to", "it is worth noting",
+  "basically") and hedges the facts do not need. Replace roundabout or
+  metaphorical phrasing with the literal statement: "turned on only by a
+  setting that code inside the sandbox can't change", not "a switch the
+  sandbox can't forge". When a phrase is rejected, rewrite the sentence from
+  scratch.
+- **No clipped shorthand.** Say plainly what happened or what you mean, rather
+  than compressing it into a count and a label. Write "a test with scripted
+  model output would have caught 17 of the 28 defects", not "17 needed what
+  only the endpoint gives".
+
+Words:
+
+- **Use the agreed names.** Call things what the user, the project, and the
+  systems call them: package, service, and feature names as they appear in
+  the source. Do not coin categories, labels, or phrases ("fast tests",
+  "in-process", "kind F", "experiment 1") that nobody agreed to. If a new term
+  is truly needed, propose it to the user first and define it on first use.
+- **Plain words over jargon.** Use familiar words, and leave out
+  implementation detail the reader does not need. Explain an unfamiliar term,
+  acronym, project-specific name, or your own shorthand the first time it
+  appears, and say what kind of thing a name refers to: a service, a package,
+  a stack, a test suite. Use a concrete example when it makes the explanation
+  easier to follow.
+- **Describe behavior, not identifiers.** Say what happened in plain language
+  rather than naming files, flags, or hashes. Refer to an item by what it is,
+  not only by a number or ID the reader has to look up. When an item has a
+  natural ID, such as a ticket number, use that too.
+- **Pin down terms with more than one meaning.** When a word can name several
+  things, such as a product and its code, say which part you mean. Do not join
+  distinct things with "including", and do not let wording imply a false
+  split.
+- **Avoid words that mislead in context.** For example, "generated" next to a
+  language model suggests the model produced it. Words such as "blocking",
+  "neutral", or "for now" can each mean several things. Pick the word that has
+  one reading.
+- **Use the field's terms correctly.** Prefer the standard term over an
+  invented one ("regressions", not "escaped defects"). When a document type
+  has established vocabulary, such as one-way and two-way door decisions or
+  functional and non-functional requirements, use it the way that field does.
 
 When presenting options, take them one at a time: describe each one and how it
 behaves for the user, give its advantages and drawbacks, then recommend one.
@@ -106,6 +148,27 @@ integration when one is available. Distinguish what the sources show from assump
 State an assumption before using it to narrow results or change a conclusion.
 Preserve unexpected findings and explain exclusions instead of silently
 dropping evidence.
+
+- **Exact and in context.** Give the number, its total, its time range, and
+  what it counts: "16 of the 20 customer-reported defects from January to
+  June", not "most defects". Do not write "about" for something you can
+  count. When you report part of a set, account for the rest.
+- **Verify before you state it.** Check every claim against code, tests,
+  pipelines, tickets, or documents. When the user doubts a claim, recheck the
+  source instead of defending the wording. When sources disagree, resolve it
+  against the primary source and say so.
+- **Back general claims with named examples.** A phrase such as "as common
+  tools do" needs the tools named and their documentation linked. Weight
+  outside examples fairly, so that no one source dominates.
+- **Never invent.** Do not add facts, examples, test types, restrictions, or
+  scope that the sources do not contain. If something is missing, leave a
+  visible marker or ask. Mark the user's speculative ideas as ideas, not
+  findings.
+- **Link what you name.** Link packages, files, code, tickets, documents, API
+  references, and every section you refer to, with link text that says what
+  the source is. Cite the ticket, review, or document behind a chat thread
+  rather than the thread. If the format cannot combine code styling and a
+  link, keep the link.
 
 Use the agreed validation commands and environment. Do not substitute a
 partial check for the requested full validation and call it complete. Report
@@ -184,6 +247,8 @@ Load the guide that matches the step and follow it in full. Terminal guides
 come from the installed tools or the shared skills. If a required guide is
 unavailable, say which one is missing and stop before taking that step.
 
+- **`coding`**, before writing or changing code, including its names,
+  structure, comments, and doc comments.
 - **`development-review`**, before identifying, opening, or revisiting a
   review; adding findings; running an adversarial review; landing; or
   delivering a change.

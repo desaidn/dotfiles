@@ -778,7 +778,7 @@ assert_workflow_links() {
     assert_symlink "$FIXTURE_HOME/.claude/rules/development-workflow.md" "$REPO_ROOT/docs/agents/development-workflow.md"
     local container skill
     for container in .agents/skills .claude/skills; do
-        for skill in development-review herdr-app parallel-worktrees writing; do
+        for skill in coding development-review herdr-app parallel-worktrees writing; do
             assert_symlink "$FIXTURE_HOME/$container/$skill" "$REPO_ROOT/docs/agents/skills/$skill"
         done
     done
@@ -845,6 +845,8 @@ assert_common_links_removed() {
     assert_not_exists "$FIXTURE_CODEX_DIRECTORY/AGENTS.md"
     assert_not_exists "$FIXTURE_PI_DIRECTORY/AGENTS.md"
     assert_not_exists "$FIXTURE_HOME/.claude/rules/development-workflow.md"
+    assert_not_exists "$FIXTURE_HOME/.agents/skills/coding"
+    assert_not_exists "$FIXTURE_HOME/.claude/skills/coding"
     assert_not_exists "$FIXTURE_HOME/.agents/skills/development-review"
     assert_not_exists "$FIXTURE_HOME/.agents/skills/herdr-app"
     assert_not_exists "$FIXTURE_HOME/.claude/skills/development-review"
@@ -2121,7 +2123,7 @@ test_link_preflight_prevents_partial_configuration() {
     run_installer failure --skip-mise-runtimes
 
     grep -Fq \
-        "missing or invalid tracked skill: $FIXTURE_INSTALL_REPO_ROOT/docs/agents/skills/development-review/SKILL.md" \
+        "missing or invalid tracked skill: $FIXTURE_INSTALL_REPO_ROOT/docs/agents/skills/coding/SKILL.md" \
         "$FIXTURE_OUTPUT" ||
         fail "installer did not preflight the shared skill source"
     assert_log_count 0 "brew bootstrap" "$FIXTURE_LOG"

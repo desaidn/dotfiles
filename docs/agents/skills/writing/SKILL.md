@@ -6,9 +6,11 @@ description: Use when drafting or revising prose that other people will read, su
 # Writing
 
 This guide turns rough input into prose a reader can follow on the first pass.
-The development workflow's communication rules still apply. This guide adds the
-standard for anything written for other people. Project or user writing
-guides take precedence where they are more specific.
+The development workflow's rules for sentences, words, and sources apply to
+everything you write, and this guide does not repeat them. It adds the
+standard for documents and messages written for other people. Project or user
+writing guides take precedence where they are more specific. Comments and doc
+comments inside code follow the `coding` skill.
 
 ## Steps
 
@@ -29,8 +31,9 @@ guides take precedence where they are more specific.
 5. **Prune.** Read each sentence on its own and cut it if the reader would not
    miss it, including statements that are obvious from the context, always
    true, or no longer relevant after a revision. Deleting beats rewording.
-6. **Check every rule** below across the whole draft, then reread it as a
-   reader who has not seen the conversation.
+6. **Check every rule** below and the workflow's rules for sentences, words,
+   and sources across the whole draft, then reread it as a reader who has not
+   seen the conversation.
 
 ## Rules
 
@@ -105,73 +108,16 @@ guides take precedence where they are more specific.
   and only appears if it clarifies more than a sentence would. When you cut a
   diagram, keep the narrative it supported.
 
-### Sentences
-
-- **Short, complete sentences.** Aim for under 25 words. Split a long sentence
-  instead of chaining clauses with commas or semicolons. No run-ons.
-- **Active voice.** Name who does what: "the team removed the entry", not "the
-  entry was removed".
-- **No em dashes.** Use a comma, colon, or period.
-- **Say it directly.** Cut filler ("in order to", "it is worth noting",
-  "basically") and hedges the facts do not need. Replace roundabout or
-  metaphorical phrasing with the literal statement: "turned on only by a
-  setting that code inside the sandbox can't change", not "a switch the sandbox
-  can't forge". When a phrase is rejected, rewrite the sentence from scratch.
-- **No clipped shorthand.** Do not compress a finding into a count and a label
-  ("17 needed what only the endpoint gives"). Say what the count is and what it
-  means.
-
-### Words
-
-- **Use the agreed names.** Call things what the user, the team, and the
-  systems call them: package, service, and feature names as they appear in
-  the source. Do not coin categories, labels, or phrases ("fast tests",
-  "in-process", "kind F", "experiment 1") that nobody agreed to. If a new term
-  is truly needed, propose it to the user first and define it on first use.
-- **Plain words over jargon.** Leave out implementation detail the reader does
-  not need. Define an essential unfamiliar term once, and say what kind of
-  thing a name refers to: a service, a package, a stack, a test suite.
-- **Describe behavior, not identifiers.** Say what happened in plain language
-  rather than naming files, flags, or hashes. When an item has a natural ID,
-  such as a ticket number, use that.
-- **Pin down terms with more than one meaning.** When a word can name several
-  things, such as a product and its code, say which part you mean. Do not join
-  distinct things with "including", and do not let wording imply a false split.
-- **Avoid words that mislead in context.** For example, "generated" next to a
-  language model suggests the model produced it. Words such as "blocking",
-  "neutral", or "for now" can each mean several things. Pick the word that has one reading.
-- **Use the field's terms correctly.** Prefer the standard term over an
-  invented one ("regressions", not "escaped defects"). When a document type has
-  established vocabulary, such as one-way and two-way door decisions or
-  functional and non-functional requirements, use it the way that field does.
-
 ### Facts and sources
 
-- **Exact and in context.** Give the number, its total, its time range, and
-  what it counts: "16 of the 20 customer-reported defects from January to
-  June", not "most defects". Do not write "about" for something you can count.
-  When you report part of a set, account for the rest.
-- **Verify before you write.** Check every claim against code, tests,
-  pipelines, tickets, or documents, and link the source. When the user doubts a
-  claim, recheck the source instead of defending the wording. When sources
-  disagree, resolve it against the primary source and say so.
+The workflow's rules for exact numbers, verification, named examples, never
+inventing, and linking apply throughout. A document adds two more:
+
 - **Use real evidence.** Build the case on problems that actually happened, not
   on work that has not shipped. When describing test coverage, say which pipelines run the
   tests and at which stage.
 - **State the limits of the analysis.** Say what the evidence covers, what it
   may miss, and how it was classified.
-- **Back general claims with named examples.** A phrase such as "as common
-  tools do" needs the tools named and their documentation linked. Weight
-  outside examples fairly, so that no one source dominates.
-- **Never invent.** Do not add facts, examples, test types, restrictions, or
-  scope that the sources do not contain. If something is missing, leave a
-  visible marker or ask. Mark the user's speculative ideas as ideas, not
-  findings.
-- **Link what you name.** Link packages, files, code, tickets, documents, API
-  references, and every section you refer to, with link text that says what the
-  source is. Chat threads are not citations: cite the ticket, review, or
-  document behind them. If the format cannot combine code styling and a link,
-  keep the link.
 
 ### Standalone documents
 

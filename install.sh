@@ -105,6 +105,7 @@ HERDR_APP_FILES=(
 )
 # Global skills shared by Codex and pi (~/.agents/skills) and Claude Code.
 SKILL_SOURCES=(
+    docs/agents/skills/coding
     docs/agents/skills/development-review
     docs/agents/skills/herdr-app
     docs/agents/skills/parallel-worktrees
