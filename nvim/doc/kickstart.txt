@@ -131,6 +131,7 @@ Diagnostics and formatting ~
 [d / ]d       Move to the previous or next diagnostic
 <leader>sd     Search diagnostics
 <leader>q      Put buffer diagnostics in the location list
+<leader>td     Toggle inline diagnostic text; signs and underlines stay on
 <leader>f      Format the current buffer
 
 Formatting runs on save with LSP fallback except where the Inventory disables
@@ -178,7 +179,7 @@ In-buffer Git context ~
 <leader>gu     Undo staging the current hunk
 <leader>gp     Preview the current hunk
 <leader>tb     Toggle current-line blame
-<leader>td     Toggle deleted-line and word-diff display
+<leader>tg     Toggle deleted-line and word-diff display
 
 Complete workflow surfaces ~
 <leader>gd     Toggle Hunk's stacked Review Surface on the working tree

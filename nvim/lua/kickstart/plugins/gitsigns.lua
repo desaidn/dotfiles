@@ -57,9 +57,9 @@ require('gitsigns').setup {
     map('n', '<leader>gp', gitsigns.preview_hunk, { desc = 'git [p]review hunk' })
     -- Toggles
     map('n', '<leader>tb', gitsigns.toggle_current_line_blame, { desc = '[T]oggle git [B]lame line' })
-    map('n', '<leader>td', function()
+    map('n', '<leader>tg', function()
       gitsigns.toggle_deleted()
       gitsigns.toggle_word_diff()
-    end, { desc = '[T]oggle git inline [D]iff' })
+    end, { desc = '[T]oggle [G]it inline diff' })
   end,
 }

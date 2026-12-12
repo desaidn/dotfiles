@@ -214,13 +214,14 @@ end
 do
   -- [[ Diagnostic Config ]]
   -- See `:help vim.diagnostic.Opts`
+  local virtual_text = { source = 'if_many', spacing = 2 }
   vim.diagnostic.config {
     update_in_insert = false,
     severity_sort = true,
     float = { border = 'rounded', source = 'if_many' },
     underline = { severity = vim.diagnostic.severity.ERROR },
     signs = {},
-    virtual_text = { source = 'if_many', spacing = 2 },
+    virtual_text = virtual_text,
     jump = {
       on_jump = function(_, bufnr)
         vim.diagnostic.open_float {
@@ -242,6 +243,13 @@ do
 
   -- Diagnostic keymaps
   vim.keymap.set('n', '<leader>q', vim.diagnostic.setloclist, { desc = 'Open diagnostic [Q]uickfix list' })
+  -- Applies to every buffer and restores the options above; signs and underlines stay on
+  vim.keymap.set(
+    'n',
+    '<leader>td',
+    function() vim.diagnostic.config { virtual_text = not vim.diagnostic.config().virtual_text and virtual_text } end,
+    { desc = '[T]oggle inline [D]iagnostics' }
+  )
 
   -- Toggle spell checking
   vim.keymap.set('n', '<leader>ts', function() vim.opt_local.spell = not vim.wo.spell end, { desc = '[T]oggle [S]pell check' })

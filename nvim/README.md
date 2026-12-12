@@ -264,7 +264,7 @@ labels without requiring a Nerd Font.
 - `<leader>gu` - Undo staged hunk
 - `<leader>gp` - Preview current hunk
 - `<leader>tb` - Toggle git blame line
-- `<leader>td` - Toggle inline git diff
+- `<leader>tg` - Toggle inline git diff
 - `]c` / `[c` - Navigate git hunks
 
 Lazygit and Hunk open files through the shell-owned `EDITOR=nvim` contract.
@@ -338,6 +338,7 @@ Formatting also runs on save unless disabled by the language configuration.
 ### Diagnostics
 
 - `<leader>q` - Open the diagnostic location list
+- `<leader>td` - Toggle inline diagnostic text; signs and underlines stay on
 
 ### Debugging
 
