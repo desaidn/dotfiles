@@ -6,10 +6,7 @@ description: Use when writing or changing code in any language, including its na
 # Coding
 
 This guide sets the standard for code and for the comments and documentation
-inside it. The development workflow's rules still apply. Project instructions,
-the project's existing conventions, and the language's idioms take precedence
-where they are more specific. When one of them conflicts with this guide,
-follow it and raise the conflict with the user.
+inside it. The development workflow's rules still apply.
 
 ## Steps
 
@@ -28,11 +25,17 @@ follow it and raise the conflict with the user.
    that replace code you would otherwise write. Do not write against an API
    from memory. You are done when every external call in the change has been
    checked against the documentation for the pinned version.
-3. **Raise tradeoffs before writing.** When a change has more than one
-   reasonable design, or when the rules below pull against simplicity, the
-   project's conventions, or the language's idioms, present the options and
-   recommend one. Use the workflow's format for options, and raise each
-   tradeoff when you find it rather than after implementing.
+3. **Settle the judgment calls before writing.** Many rules below leave a
+   choice to judgment. Examples are how far to separate the layers, whether
+   to configure the strictest type checks or check only your own code, how to
+   dispatch, whether to fall back to the language's usual style, which style
+   to follow where the project's conventions differ, and which new names to
+   introduce. List the choices this change needs and recommend an
+   answer for each. Agree them with the user in one grouped request, using
+   the workflow's format for options. Then implement within those answers
+   without further questions. Ask again only when something you could not
+   have known changes the agreed design. You are done when every choice the
+   change needs has an agreed answer.
 4. **Implement the finished form.** Write the complete change at the agreed
    design. Leave no stubs, placeholders, commented-out code, or scaffolding
    for later. If something is deliberately left out, track it where the
@@ -41,6 +44,33 @@ follow it and raise the conflict with the user.
    validation.
 
 ## Rules
+
+### Prefer this style, and yield when it fights the language
+
+These rules are defaults, not dogma. Apply them with judgment.
+
+- **Project instructions come first.** Follow a project's written
+  instructions wherever they set a style.
+- **This guide's style comes first in every language,** including where the
+  language usually does otherwise, such as raising exceptions for expected
+  failures in Python and Java. Oskar Wickström's
+  [Statically Typed Functional Programming with Python 3.12](https://wickstrom.tech/2024-05-23-statically-typed-functional-programming-python-312.html)
+  shows the style in Python: dataclasses and unions for data, `match` to take
+  them apart, and protocols for interfaces, all checked by Pyright.
+- **Fall back to the language's usual style when this one gets
+  complicated.** If writing code this guide's way makes it harder to read in
+  a particular language, use that language's usual style instead. Agree on it
+  with the user before writing any code. Either way, keep every invariant
+  check.
+- **Decide case by case when a project's conventions differ.** When the
+  existing code follows another style, such as throwing exceptions for
+  expected failures, ask the user which style the change should follow
+  before implementing it.
+- **Use the language's own tools for each rule.** Examples are Java records
+  and sealed interfaces, Kotlin data classes and sealed classes, Rust structs,
+  enums, and traits, TypeScript types and plain objects, Python dataclasses
+  and protocols, and Lua tables and functions. Do not add a library that
+  imitates another language's paradigm.
 
 ### Keep it simple
 
@@ -66,11 +96,28 @@ follow it and raise the conflict with the user.
   comprehensions, iterators, or pipelines. Replace a long chain of
   conditionals with a table of cases. Use a loop where the language's idioms
   or performance favor it.
-- **Use the language's own tools for this style.** Examples are Java records
-  and interfaces, Kotlin data classes, Rust structs and traits, TypeScript
-  types and plain objects, Python dataclasses and protocols, and Lua tables
-  and functions. Do not add a library that imitates another language's
-  paradigm.
+
+### Use static types
+
+- **Write statically typed code.** Where types are optional, write them and
+  run the type checker: Python type hints, LuaCATS annotations checked by the
+  Lua language server, and TypeScript rather than plain JavaScript.
+- **Check against the strictest settings.** Either configure the project's
+  type checker at its strictest level, or check the code you write or change
+  against the strictest settings and leave it clean. Settle which one in
+  step 3. The [language reference](references/languages.md#strict-type-checking)
+  lists the strictest settings.
+- **Model the domain in types** so that invalid states cannot be built. Use a
+  tagged union for "one of these cases", and a dedicated type rather than a
+  bare string or number for an ID or a unit.
+- **Parse at the edges.** Check outside input once, where it enters, and turn
+  it into these types, so the core never checks it again. Alexis King's
+  [Parse, don't validate](https://lexi-lambda.github.io/blog/2019/11/05/parse-don-t-validate/)
+  explains why: a parser keeps what it learned in the type it returns.
+- **No type gymnastics.** Strict checking must not cost readability. When
+  satisfying the checker needs convoluted types, simplify the design. If that
+  fails, use one narrow, local escape, such as a cast or an ignore comment
+  that names the rule, and say why next to it.
 
 ### Separate domain, application, and infrastructure
 
@@ -109,8 +156,8 @@ draws the same line between expected failures and broken invariants.
 - **Return expected failures as data.** Invalid input, a missing file, or a
   rejected request is an outcome the caller must handle. Domain and
   application functions return it as a value in the language's form: a
-  `Result` in Rust, an `error` in Go, a `nil, message` pair in Lua, or a
-  tagged union in TypeScript, Kotlin, or Java.
+  `Result` in Rust, an `error` in Go, a `nil, message` pair in Lua, a union
+  of dataclasses in Python, or a tagged union in TypeScript, Kotlin, or Java.
 - **Throw at the edges.** The entry point and the infrastructure adapters
   decide what a failure means for the program: report it, retry, exit with a
   status, or throw.
@@ -128,6 +175,24 @@ draws the same line between expected failures and broken invariants.
 - **Place interfaces at real boundaries.** Put one wherever the application
   reaches infrastructure, so a test can supply a fake. Elsewhere, add one
   only when a second implementation exists.
+- **Dispatch dynamically where the set of implementations is open.** When new
+  implementations can appear, such as adapters at a seam, test fakes, or
+  plugins, call them through an interface, trait object, or function value
+  chosen at run time.
+- **Match exhaustively where the set of cases is closed.** When the domain
+  owns a fixed set of cases, such as a request that is pending, accepted, or
+  rejected, model it as a tagged union. Handle it with an exhaustive `match`,
+  `switch`, or `when`, so the compiler lists every place to update when a
+  case is added. Java's
+  [sealed classes](https://openjdk.org/jeps/409) and
+  [pattern matching for `switch`](https://openjdk.org/jeps/441), Kotlin's
+  [sealed classes](https://kotlinlang.org/docs/sealed-classes.html#use-sealed-classes-with-when-expression),
+  and Rust's enums support this.
+- **Follow the language's dispatch idiom.** For example, Rust prefers
+  generics, which the compiler resolves ahead of time, and uses `dyn Trait`
+  when values of different types must live together. The Rust book's chapter
+  on [trait objects](https://doc.rust-lang.org/book/ch18-02-trait-objects.html)
+  explains the tradeoff.
 
 ### Maintain the codebase ontology
 

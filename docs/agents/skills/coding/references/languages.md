@@ -18,3 +18,14 @@ change: Java added Markdown doc comments in JDK 23 with
 | Rust | `///` for items, `//!` for the enclosing module or crate | ``[`Vec`]``, ``[`Option::map`]``. Rustdoc reports broken links through the `rustdoc::broken_intra_doc_links` lint. | [Linking to items by name](https://doc.rust-lang.org/rustdoc/write-documentation/linking-to-items-by-name.html), [Rust API Guidelines: Documentation](https://rust-lang.github.io/api-guidelines/documentation.html) |
 | Go | `//` comments directly above the declaration, beginning with the declared name | `[Name]`, `[pkg.Name]`, `[*bytes.Buffer]` | [Go Doc Comments](https://go.dev/doc/comment) |
 | C and C++ | Doxygen `/** */` or `///` when the project uses Doxygen, otherwise `//` comments | Doxygen links `Class`, `function()`, and `::function` automatically; `\ref` links other names | [Doxygen automatic links](https://www.doxygen.nl/manual/autolink.html), [Google C++ Style Guide: Comments](https://google.github.io/styleguide/cppguide.html#Comments) |
+
+## Strict type checking
+
+These are the strictest settings for languages whose type checking is
+optional. Rust, Go, Java, Kotlin, C, and C++ check types in the compiler.
+
+| Language | Strictest settings | Source |
+| --- | --- | --- |
+| Python | basedpyright with `typeCheckingMode = "all"`, or mypy with `--strict` | [basedpyright type check settings](https://docs.basedpyright.com/latest/configuration/config-files/#type-check-diagnostics-settings), [mypy `--strict`](https://mypy.readthedocs.io/en/stable/command_line.html#cmdoption-mypy-strict) |
+| TypeScript | `strict`, plus `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`, which `strict` does not include | [`strict`](https://www.typescriptlang.org/tsconfig/#strict), [`noUncheckedIndexedAccess`](https://www.typescriptlang.org/tsconfig/#noUncheckedIndexedAccess), [`exactOptionalPropertyTypes`](https://www.typescriptlang.org/tsconfig/#exactOptionalPropertyTypes) |
+| Lua | In the Lua language server, keep `type.weakNilCheck` and `type.weakUnionCheck` off, which is their default, turn on `type.checkTableShape`, and raise the `type-check`, `strong`, and `strict` groups to `Error` with `diagnostics.groupSeverity` | [Lua language server settings](https://luals.github.io/wiki/settings/#typechecktableshape), [diagnostic groups](https://luals.github.io/wiki/diagnostics/) |
