@@ -56,14 +56,12 @@ local function result(ts, id, text, failed)
 end
 local function bash(ts, id, command) return call(ts, id, 'Bash', { command = command }) end
 
-local comments = vim.json.encode {
-  comments = {
-    { noteId = 'user:1-1', source = 'user', filePath = 'docs/notes.md', body = 'What does this mean?', author = 'user', createdAt = '2026-12-10T10:05:00Z' },
-  },
-}
-local other_review = vim.json.encode {
-  sessions = { { reviewNotes = { { noteId = 'user:2-1', body = 'Another review, not this one', createdAt = '2026-12-10T10:06:00Z' } } } },
-}
+-- Literal JSON in the field order Hunk prints, with `noteId` first, which the
+-- scan's comment parser relies on. `vim.json.encode` would order the fields
+-- differently from run to run.
+local comments =
+  [[{"comments":[{"noteId":"user:1-1","source":"user","filePath":"docs/notes.md","body":"What does this mean?","author":"user","createdAt":"2026-12-10T10:05:00Z"}]}]]
+local other_review = [[{"sessions":[{"reviewNotes":[{"noteId":"user:2-1","body":"Another review, not this one","createdAt":"2026-12-10T10:06:00Z"}]}]}]]
 
 vim.fn.writefile({
   typed('2026-12-10T10:00:00Z', 'Update AGENTS.md with the new rule'),
