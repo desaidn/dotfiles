@@ -273,8 +273,11 @@ evidence, perform a fresh review and obtain fresh approval.
 ## 7. Land the approved change
 
 Land only on the existing local branch the user selected; it cannot be `wip/*`
-or `review/*`. Use a clean checkout already on that target, with no Git
-operation in progress. Do not reuse an open review's checkout before approval.
+or `review/*`. Use a checkout already on that target, with no Git operation
+in progress. It should be clean. When it holds uncommitted changes that are
+not part of this work, land there only as
+[landing beside uncommitted changes](#landing-beside-uncommitted-changes)
+describes. Do not reuse an open review's checkout before approval.
 Derive one complete-feature imperative title from the feature name and
 complete WIP history, following project commit rules.
 
@@ -310,6 +313,32 @@ If concurrent changes or unexpected results appear, stop and inspect; never
 commit mixed state or discard human work. Do not solve conflicts in the
 landing checkout or automatically reset after a failed operation; coordinate
 recovery, then return integration work to WIP.
+
+### Landing beside uncommitted changes
+
+Uncommitted changes in the target checkout that are not part of this work stay
+exactly as they are. Land beside them only when nothing is staged and none of
+them is in a path the snapshot changes. Otherwise stop and coordinate.
+
+```sh
+git diff --cached --quiet
+git diff --name-only "$target_oid" "$preflight_tree" > "$work_dir/landing-paths"
+git status --porcelain --untracked-files=all > "$work_dir/status-before"
+```
+
+`$preflight_tree` is the tree `git merge-tree` produced above, so the list
+holds only what landing changes, even when the target has moved past the
+base. Compare the two lists; any path in both stops the landing. Keep the
+lists in the task's working folder, not in the checkout. Record a
+fingerprint of each listed uncommitted file, such as `git hash-object` of
+its contents. Then land as above. `git merge --squash` refuses to overwrite
+local changes. Read "no unstaged changes" and "the checkout is clean" as "no
+changes except the recorded ones". Just before `git commit`, check that
+`git diff --cached --name-only` lists exactly the landing paths, because
+someone can stage a file in the meantime. After the commit, check that
+`git status --porcelain --untracked-files=all` lists the same entries as
+before and that every recorded file has the same fingerprint. If either
+check fails, report what differs and change nothing more.
 
 After landing, preserve the review findings and outcome in the conversation
 and finish any remaining Hunk review owned by this task. Close its dedicated

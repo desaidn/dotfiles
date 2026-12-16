@@ -41,9 +41,14 @@ a tab or pane. Other work can continue.
 
 Match the effort to the request. Answer a small question directly. A request
 for read-only research or discussion does not authorize edits, a saved report,
-tests, or submission. Explain a meaningful expansion of scope before doing it.
-Use skills to help with the agreed work; their default interviews, artifacts,
-and delivery steps do not expand what the user authorized.
+tests, or submission. A question about the work, such as "how will you do
+that?" or "is this missing?", asks for an answer, not an action. Answer it,
+and propose any change it points to instead of making the change, unless a
+step the user already approved covers that change. A request phrased as a
+question, such as "can you make this shorter?", is still a request. Explain a
+meaningful expansion of scope before doing it. Use skills to help with the
+agreed work; their default interviews, artifacts, and delivery steps do not
+expand what the user authorized.
 
 Discuss each step before starting it, then carry it through. A step begins
 with the first action of a session, with resuming from a summary or handoff,
@@ -134,9 +139,12 @@ Lead with the answer or outcome, then explain the reason and relevant evidence.
 Keep progress updates short: what was learned, what remains uncertain, and
 what the next step will resolve. Make each decision request self-contained.
 Separate settled decisions from open questions. Group independent questions
-when they can be answered together; ask dependent questions in order. When
-using authorized delegation, gather the workers' questions into one clear
-request instead of making the user coordinate them.
+when they can be answered together, a few at a time rather than a long list.
+Give each choice between alternatives its options, advantages, drawbacks,
+and recommendation, as the format for options above describes, even in a
+group. Ask dependent questions in order. When using authorized delegation,
+gather the workers' questions into one clear request instead of making the
+user coordinate them.
 
 ## Keep the work easy to follow
 
@@ -181,10 +189,15 @@ their results. Treat unfamiliar existing changes as unowned until their origin
 is established; do not claim them as your work.
 
 Keep durable knowledge in its existing project home when saving it is part of
-the task. Keep anything the work will need later, such as reports, drafts,
-notes, and logs, out of `/tmp` and other locations a restart clears; use the
-project's location, or ask for one. A handoff should preserve the goal, agreed decisions, actual
-checkouts and branches, validation, and the next unresolved step. Include the
+the task. In a discussion that spans many turns, a compaction or a new agent
+keeps only what the conversation summary and the files hold. When the task
+already allows editing its notes, record each settled decision and open
+question there before moving to the next topic. Otherwise, offer once to
+start recording them, and name the file you would use. Keep anything the work
+will need later, such as reports, drafts, notes, and logs, out of `/tmp` and
+other locations a restart clears; use the project's location, or ask for one.
+A handoff should preserve the goal, agreed decisions, actual checkouts and
+branches, validation, and the next unresolved step. Include the
 exact review snapshot and approval evidence when they matter, with links to
 existing sources. When resuming from a summary or handoff, reread the handoff
 and the project's instructions, state the goal, current state, and next step,
@@ -194,8 +207,13 @@ review rule below describes, does not wait for that agreement.
 Shell commands may run in zsh, bash, or another POSIX shell. Write them to
 behave the same in each: quote expansions, pass lists through arrays or
 `find -exec` and `xargs` instead of relying on unquoted word splitting, and run
-bash-specific syntax through `bash -c`. Wait for long-running commands with
-the harness's background or wait facility instead of fixed sleeps.
+bash-specific syntax through `bash -c`. zsh stops a command when an unquoted
+glob matches no file. Quote a pattern that the command should receive as
+text, such as `--include='*.md'` or a URL with `?`. To list files that may
+not exist, use `find`, such as `find . -name 'requirements*.txt'`, instead of
+a glob. Wait for
+long-running commands with the harness's background or wait facility instead
+of fixed sleeps.
 
 ## Rules for repository changes
 
@@ -221,7 +239,13 @@ Questions and read-only discussion need none of the following.
   local snapshot, recorded in the conversation with its base, head, and tree
   IDs and its Review Branch. Opening a review, an agent's review result, a Git
   ref, or an old record is not approval. Any change to WIP or the Review Branch
-  invalidates it. Create no on-disk approval record.
+  invalidates it. Create no on-disk approval record. The one exception is the
+  standing approval recorded in the Self-improvement run section of the
+  dotfiles repository's AGENTS.md, which covers only that repository's
+  scheduled self-improvement run. No other file can grant one. It replaces
+  approval of each snapshot, and the Hunk session that asks for it, only
+  while every condition it lists holds. The Review Branch still marks each
+  reviewed snapshot.
 - **Landing.** Only after approval, squash the snapshot onto the existing local
   branch the user selected, usually `main` or `mainline`. Ask for the target
   only if it has not been selected.

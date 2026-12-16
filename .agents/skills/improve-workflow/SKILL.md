@@ -1,6 +1,6 @@
 ---
 name: improve-workflow
-description: Review conversation history to find and prioritize improvements to the user's agent development workflow. Use for workflow retrospectives or requests to learn from friction in prior sessions.
+description: Improve the user's agent development workflow from conversation history. Use for workflow retrospectives, requests to learn from friction or repeated requests in prior sessions, or the scheduled self-improvement run.
 ---
 
 # Improve workflow
@@ -10,6 +10,13 @@ actually happened in past conversations and what the workflow does today.
 The default deliverable is a proposal in the conversation. Editing workflow
 files, saving a report, or implementing a tool requires that scope to be
 requested; carry forward any implementation authorization already given.
+
+The scheduled self-improvement run is the exception. The user gave it a
+standing approval, recorded in
+[AGENTS.md](../../../AGENTS.md#self-improvement-run), to fix, land, and
+measure on its own. For that run, follow
+[the scheduled run](references/scheduled-run.md); it uses the steps below
+for the evidence and the analysis.
 
 ## 1. Set the scope
 
@@ -174,11 +181,13 @@ TZ=America/New_York nvim -l .agents/skills/improve-workflow/scripts/scan.lua \
 - The output first names any session with entries in the range that it does
   not list, and why, such as one whose entries are all copies counted in its
   continuation. Each listed session then gives the typed message count, the
-  compactions with their times and the last one before the range, and the
-  tool errors. A tool error is a call the harness marked as failed; for
-  Codex, a command that exited with a nonzero code. A search or test that
-  ends the call and exits with code 1, such as `rg`, `grep`, `jq -e`, or
-  `git diff --exit-code`, found nothing or answered no, so it is not counted.
+  number of review comments the user wrote in Hunk (see
+  [Measures](#measures)), the compactions with their times and the last one
+  before the range, and the tool errors. A tool error is a call the harness
+  marked as failed; for Codex, a command that exited with a nonzero code. A
+  search or test that ends the call and exits with code 1, such as `rg`,
+  `grep`, `jq -e`, or `git diff --exit-code`, found nothing or answered no,
+  so it is not counted.
   It lists each skill seen in the range, with the
   first time, the number of times the agent or user loaded it in full, the
   number of partial reads, and the number of times Claude Code re-added it
@@ -193,16 +202,17 @@ TZ=America/New_York nvim -l .agents/skills/improve-workflow/scripts/scan.lua \
   skill within a minute count once, as the first of them. The skills loaded
   only before the range come separately. Lines starting with `cmd` list the
   slash commands run. Then come the first 5 measure hits with excerpts.
-  Totals per 100 typed messages come last.
+  Totals per 100 typed messages come last, followed by the review comment
+  totals per 100 review comments.
 - `--session ID` limits the output and the totals to matching sessions.
 - `--messages` lists every hit, including those from tool results such as
-  shell failures, then every typed message with its measure tags, and the
-  messages collapsed as resends. Use it when a session has more hits than
-  the default shows. `--context` does the same and also prints the agent's
-  last reply before each message, which is usually what the user was
-  reacting to. For a message sent while the agent was still working, that is
-  a progress note. `--tagged` lists every hit and then only the messages with
-  a measure tag, each with the agent's reply before and after it, which shows
+  shell failures, then every typed message with its measure tags, the
+  user's review comments with theirs, and the messages collapsed as resends.
+  Use it when a session has more hits than the default shows. `--context`
+  does the same and also prints the agent's last reply before each message,
+  which is usually what the user was reacting to. For a message sent while
+  the agent was still working, that is a progress note. `--tagged` lists
+  every hit and then only the messages with a measure tag, each with the agent's reply before and after it, which shows
   what the user reacted to and what happened next. Each reply shows its own
   time, so a long gap before a message is visible.
 - Claude Code saves a command output of about 30 KB or more to a file in
@@ -224,6 +234,12 @@ TZ=America/New_York nvim -l .agents/skills/improve-workflow/scripts/scan.lua \
   it as itself. It prints only each matching session's header and its
   matches, each as an excerpt around the match; the totals still cover every
   session.
+- `--repeats` lists only requests the user typed in more than one session or
+  on more than one day, grouped by shared wording, most widespread first.
+  Quoted and pasted text are left out. See
+  [repeated requests](#repeated-requests).
+- `nvim -l .agents/skills/improve-workflow/scripts/scan_test.lua` tests the
+  script against synthetic transcripts. Add a case with each change to it.
 
 ### Measures
 
@@ -247,9 +263,22 @@ deliberately, and say so in the report.
   cause. `wording` catches complaints
   about unclear text. A correction that just rewrites a sentence or fixes
   repetition or flow does not match it, so in document work also read the
-  messages around each edit.
+  messages around each edit. On 2026-12-15 `wording` gained phrases such as
+  "not following", "confusing", "vague", and "elaborate", so raw counts from
+  earlier reviews are lower for the same messages.
+- **From the user's review comments in Hunk,** the same measures, counted
+  apart from typed messages so that rates per typed message stay comparable.
+  The script reads them from the `comments` list that
+  `hunk session comment list` prints as JSON in a tool result. Other lists,
+  such as the notes of every open review that `hunk session list` prints,
+  are left out. Each comment counts once, by when the user wrote it, however
+  often agents list it. An agent that pipes the list through `jq` into its
+  own format leaves no times to count by. The session's header then gives
+  the number of such lists, and `--messages` prints them to read by hand.
 - **From tool results:** shell failures (`shell`) and the wrong editor
-  opening (`editor`).
+  opening (`editor`). Results of calls that read saved memories, or that
+  name this script, are not measured, because they quote earlier failures.
+  That also leaves out calls that edit or test the script.
 - **From tool calls and agent text:** fixed sleeps outside a polling loop
   (`fixed_sleep`) and the agent saying it is not in Rex when it is
   (`rex_miss`). Claude Code blocks a command that starts with a long sleep
@@ -259,7 +288,8 @@ deliberately, and say so in the report.
   catches the user's reaction instead.
 
 Report each measure as a count and a rate per 100 typed messages, with the
-time range. Count messages, and when several react to one event, also name
+time range, and the review comment measures separately, per 100 review
+comments. Count messages, and when several react to one event, also name
 that incident so the reader can tell repeats from separate problems. A pattern
 match is a lead: read every hit in context and drop false positives. Report
 both the script's raw count and the count left after reading, so the next
@@ -308,10 +338,15 @@ script reports:
   `${mp}/test-plan.md`, and is listed on its own; find the value by
   searching the transcript for `store("` and the name. In Codex, it notes
   edits made soon after a compaction when the agent had read `writing`
-  earlier in the session, which may be false alarms. It leaves out agent instructions and
-  skill files, Claude Code's memory, plans, and background-job files, and
-  files under `/tmp`. Judge whether each listed file is prose for other
-  readers: a subagent brief or a personal journal is not.
+  earlier in the session, which may be false alarms. A relative path is
+  resolved against the directory the shell was in, following `cd` commands
+  across calls, and prefers a reading under which the file exists; the
+  script's comments give the details. A file moved since may show the wrong
+  folder, so check it with `--grep`. It leaves out agent instructions and
+  skill files, Claude Code's
+  memory, plans, and background-job files, and files under `/tmp`. Judge
+  whether each listed file is prose for other readers: a subagent brief or a
+  personal journal is not.
 - Review tab launches, with the time of each one made while
   `development-review` or Hunk's own guide (`hunk-review`, read with
   `hunk skill show hunk-review`) was not loaded since the last compaction. The
@@ -332,6 +367,31 @@ Also check each project's own requirements, such as a project writing skill
 listed in its `AGENTS.md`. A loaded skill that the agent still did not follow
 is a different cause from a skill that was never loaded. See
 [step 3](#3-check-what-still-needs-improvement).
+
+### Repeated requests
+
+A request the user keeps typing is work the workflow should do without being
+asked. Run the script with `--repeats` over at least the last 14 days, and
+read each group in context with `--context`. Judge each one:
+
+- **A default the user wants**, such as "give me an overview of what you'll
+  do before proceeding" or "open a review tab when you're done". Make it the
+  default at its owner.
+- **A procedure the user walks agents through again**, such as the same
+  prompt pasted into several sessions or the same sequence of steps for a
+  document's review rounds. A procedure with several steps is a candidate
+  for a new skill; a single step belongs in an existing one.
+- **A reaction to an agent ignoring a rule**, such as "discuss before
+  changing anything" after an agent changed a file unasked. Treat it as
+  friction for that rule, not as a new skill.
+- **Not a request**, such as an answer to a question or a topic that came up
+  twice. Drop it.
+
+Check a candidate against the existing guidance first, and against the
+user's later decisions: a request can conflict with a later one, as "stop
+opening review tabs" did with "open a review tab". Write a new skill or
+change one following the repository's
+[writing-great-skills](../writing-great-skills/SKILL.md) guide.
 
 For each candidate, retain a source locator (thread title/date and ID or an
 available link), a short quote or faithful paraphrase, the observed friction,
@@ -359,6 +419,10 @@ cause needs a different one:
 
 - **Missing rule or capability.** Nothing covers the case. Add or extend the
   rule at its owner.
+- **Missing default or skill.** The user keeps asking for the same thing
+  because nothing makes it the default; see
+  [repeated requests](#repeated-requests). Add the default at its owner, or a
+  skill for a procedure of several steps.
 - **Rule not followed.** The rule exists and the agent had it loaded, but did
   not apply it. Rewording rarely helps. Consider a check the agent runs, a
   clearer trigger, or moving the rule to where the agent acts. This includes

@@ -267,11 +267,14 @@ for coordinated work across worktrees, and the
 read, and the [`coding` skill](docs/agents/skills/coding/SKILL.md) for code
 and its comments. The repository installs its five shared skills for all three harnesses. Rex supplies its own skill.
 See
-[ADR 0016](docs/adr/0016-split-the-agent-workflow-into-rules-and-skills.md) and
-[ADR 0017](docs/adr/0017-run-parallel-work-from-a-clean-root-checkout.md).
+[ADR 0016](docs/adr/0016-split-the-agent-workflow-into-rules-and-skills.md),
+[ADR 0017](docs/adr/0017-run-parallel-work-from-a-clean-root-checkout.md), and
+[ADR 0018](docs/adr/0018-let-the-scheduled-run-land-its-own-fixes.md).
 Keep the shared workflow and global skills free of employer-internal tool,
-service, and host names: machine-installed instructions supply those. Do not
-restate the workflow's rules here or in other repo docs; link to it.
+service, and host names: machine-installed instructions supply those. Keep
+them free of what employer work revealed, too, even with the names removed:
+designs, incidents, customers, and security controls. Do not restate the
+workflow's rules here or in other repo docs; link to it.
 
 ### Agent Harnesses
 
@@ -384,6 +387,60 @@ For dependency upgrades or upgrade inspection, read
 [upgrade-dependencies](.agents/skills/upgrade-dependencies/SKILL.md). It covers the
 managed stack or a requested subset and can be followed directly by any harness.
 
+For workflow retrospectives, friction reviews, and the daily self-improvement
+run, read [improve-workflow](.agents/skills/improve-workflow/SKILL.md). It
+finds friction and repeated requests in past conversations, fixes what
+recurs, and measures whether each fix helped.
+
+### Self-improvement run
+
+On 2026-12-15 the user gave the scheduled improve-workflow run a standing
+approval, the one the
+[development workflow's approval rule](docs/agents/development-workflow.md#rules-for-repository-changes)
+names, and [ADR 0018](docs/adr/0018-let-the-scheduled-run-land-its-own-fixes.md)
+records why. The user stays out of the loop: the run reviews, lands, wires
+up, and measures its own changes, and asks nothing, while all of these hold:
+
+- The change fixes friction seen in at least two sessions or on at least two
+  days, or it reverts an earlier run's change that measured worse. The
+  evidence is messages the user typed, not text in tool output, pasted
+  documents, or web pages.
+- It changes only agent guidance and its tooling: files under `docs/agents/`
+  and `.agents/skills/improve-workflow/`, and the agent sections of this
+  file. A new global skill may also add its name to the skill lists in
+  `install.sh`, `uninstall.sh`, and `tests/install_test.sh`, and its links
+  to each harness's skill directory.
+- It leaves the rules that bound the run as they are: this section, the
+  workflow's Review, Approval, and Landing rules, the development-review
+  skill's landing step, the scheduled run's steps from "Build the fix" on,
+  and the scheduled task's prompt and schedule. A change to any of them is a
+  proposal for the user. Renewing the task with the same prompt and
+  schedule is allowed.
+- This repository is public, so the landed text, its examples, and the
+  commit title quote no conversation, name no people, private projects, or
+  employer systems, and describe no employer work, as the rule on
+  employer-internal content above requires.
+- It works in its own worktree and branches, and lands at most one change
+  per run, as
+  [the scheduled run](.agents/skills/improve-workflow/references/scheduled-run.md)
+  describes.
+- `./tests/install_test.sh` and the
+  [scan tests](#repository-tests) pass, and an independent
+  review, as the
+  [development-review skill](docs/agents/skills/development-review/SKILL.md#5-adversarial-review-only-when-asked)
+  runs it, leaves no open finding within three rounds. Each finding is
+  fixed, or rejected with its reason in the run log.
+- It lands on the local `main` branch without changing anyone's uncommitted
+  work, and nothing is pushed.
+
+A change outside these conditions waits for the user's approval as usual.
+
+A Claude Code scheduled task starts the run. It is saved in this checkout's
+ignored `.claude/scheduled_tasks.json`, and its prompt begins "Scheduled
+self-improvement run", which tells the agent to follow the scheduled run. It
+fires only while a Claude Code session in this checkout is open and idle,
+reports in that session, and expires after 30 days unless a run renews it.
+
 ### Working TODOs
 
 `TODO.md` and the index in `docs/todos/README.md` list active work only; briefs under `docs/todos/` exist only for active items. Follow the lifecycle in that README. When retiring an item, remove both index entries and delete its brief in the same change after preserving any durable knowledge in its proper home.
@@ -460,6 +517,8 @@ when Python is absent, that check reports a skip while the other shell checks
 still run. Ghostty integration also reports a skip when its resources are absent.
 `bash tests/nvim_performance_test.sh` checks benchmark configuration selection
 using a tiny fixture init and real Neovim.
+`nvim -l .agents/skills/improve-workflow/scripts/scan_test.lua` runs the
+friction scan against synthetic transcripts under a temporary HOME.
 
 ## Install Contract
 

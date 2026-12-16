@@ -31,6 +31,10 @@ comments inside code follow the `coding` skill.
 5. **Prune.** Read each sentence on its own and cut it if the reader would not
    miss it, including statements that are obvious from the context, always
    true, or no longer relevant after a revision. Deleting beats rewording.
+   Keep every decision and its alternatives, each term's definition, and the
+   context a first-time reader needs, even to meet a target length. Move such
+   detail to an appendix or a link instead of cutting it. When a limit is
+   hard, such as a form field, say what was left out and where it lives.
 6. **Check every rule** below and the workflow's rules for sentences, words,
    and sources across the whole draft, then reread it as a reader who has not
    seen the conversation.

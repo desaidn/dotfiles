@@ -16,12 +16,15 @@
 --                    measure tag, with the agent's reply before and after
 --   --grep REGEX     list tool calls, by tool name and input, and tool
 --                    results that match a Vim regex
+--   --repeats        list only requests the user made in more than one
+--                    session or on more than one day, grouped by wording
 --
 -- A typed message is one the user wrote: a prompt, a prompt queued while the
 -- agent was busy, text typed after a slash command that runs a skill, or an
 -- answer to the agent's question tool. A message sent
 -- again within two minutes with nearly the same text, such as a typo fix or
--- a message sent before it was finished, counts once.
+-- a message sent before it was finished, counts once. The comments the user
+-- writes in a Hunk review get the same measures, with totals of their own.
 --
 -- The calling session is skipped automatically when the harness sets
 -- CLAUDE_CODE_SESSION_ID or CODEX_THREAD_ID. Times print in the zone set by
@@ -30,7 +33,7 @@
 
 local M = {
   -- Typed user messages, ignoring lines that quote the agent with '>'.
-  wording = [[what does (this|that|it) (really )?mean|what is this|what (do|so) you mean|makes no sense|doesn't make sense|unclear|not (super |very )?clear|be clearer|plainly|jargon|wtf is|say the full|terse|trying to say|no idea what|explain (\w+ ){0,3}simply|simple terms|verbose|from what\?|w(ei|ie)rd (\w+ )?(line|sentence|phrase|wording|word)|settles what|what [0-9]+ (is|are) (this|these|you)|referring to\?]],
+  wording = [[what (the fuck )?does (this|that|it) (really |even )?mean|what is this|what (do|so) you mean|makes no sense|doesn't make sense|unclear|not (super |very )?clear|(to )@<!be clear|plainly|jargon|wtf is|say the full|terse|trying to say|no idea what|explain (\w+ ){0,3}simply|simple terms|verbose|from what\?|w(ei|ie)rd (\w+ )?(line|sentence|phrase|wording|word)|this is w(ei|ie)rd|reads (random|w(ei|ie)rd|odd)|phrasing|settles what|what [0-9]+ (is|are) (this|these|you)|(what|which|who) .{0,40}referring to|not following|hard to follow|confusing|vague|is ambiguous|ambiguous here|elaborate|without (really )?explaining|without context]],
   fact = [[not true|don't invent|that's wrong|is wrong|incorrect|undersell]],
   discuss_first = [[discuss (before|first)|discuss for|propose (what|the change)|hold +up|before you (start|make)]],
   scope = [[(just|only) wanted|why .{0,20}did you .{0,30}(change|remove|move|add|rewrite)|why (are|were) you (changing|rewriting)|didn't ask|did not ask|never asked|don't .*rewrite|whack-a-mole|change only]],
@@ -107,6 +110,8 @@ while i <= #arg do
   local a = arg[i]
   if a == '--messages' or a == '--context' or a == '--tagged' then
     opts[a:sub(3)], opts.messages = true, true
+  elseif a == '--repeats' then
+    opts.repeats = true
   elseif a == '--exclude' then
     i = i + 1
     table.insert(opts.exclude, arg[i])
@@ -142,6 +147,11 @@ local function epoch(ts)
   return days * 86400 + tonumber(h) * 3600 + tonumber(mi) * 60 + (tonumber(sec) or 0)
 end
 local function show(ts) return os.date('%m-%d %H:%M', epoch(ts)) end
+---A session's short ID: the first part of the first UUID in its file name,
+---which `--session` also accepts. Codex file names start with a date.
+---@param id string
+---@return string
+local function short_id(id) return id:match '(%x%x%x%x%x%x%x%x)%-%x%x%x%x%-' or id:sub(1, 8) end
 -- The range includes `--since` and stops just before `--until`, so two
 -- ranges that share an end and a start count each entry once.
 local function in_range(ts) return ts ~= '' and ts >= opts.since and (not opts['until'] or ts < opts['until']) end
@@ -314,10 +324,112 @@ local function first_cd(cmds)
     end
   end
 end
-local function resolve(path, source, base, cmds, stored)
-  local dir = first_cd(cmds)
-  if dir then base = absolute(fill(dir, source), base) end
-  return absolute(fill(path, source, stored), base)
+---Where each `cd` in a command line starts, and the directory it names.
+---@param text string
+---@return { at: integer, dir: string }[]
+local function cd_steps(text)
+  local steps = {}
+  for at, seg in (text .. '\n'):gmatch '()([^\n;&|]*)' do
+    local dir = seg:match '^%s*cd%s+["\']?([%w_./~${}-]+)["\']?%s*$'
+    if dir then table.insert(steps, { at = at, dir = dir }) end
+  end
+  return steps
+end
+---The directory the shell is in at a point in a command line, after the
+---`cd` commands before that point. Whether a `cd` worked is not in the
+---transcript, and its directory may have been removed since, so the caller
+---chooses: with `keep_on_missing`, a `cd` to a directory that does not exist
+---now leaves the shell where it was, as a failed `cd` does.
+---@param text string the command or script text
+---@param at integer the point in `text`
+---@param source string the whole call, where its variables are set
+---@param base string? the directory the call started in
+---@param keep_on_missing boolean? treat a `cd` to a missing directory as failed
+---@return string? dir the directory at `at`
+---@return boolean found whether every `cd` target before `at` exists now
+local function dir_at(text, at, source, base, keep_on_missing)
+  local found = true
+  for _, step in ipairs(cd_steps(text)) do
+    if step.at > at then break end
+    local dir = fill(step.dir, source)
+    local target = absolute(dir, base)
+    -- A directory named by a variable that the call does not set cannot be
+    -- checked, so it is taken as written.
+    local missing = not dir:find('$', 1, true) and not vim.uv.fs_stat(target)
+    if missing then found = false end
+    if not (missing and keep_on_missing) then base = target end
+  end
+  return base, found
+end
+---A path found in a command or script, made absolute against the directory
+---the shell is in where the path appears. An absolute path stays as it is.
+---@param path string the path as written, possibly with variables
+---@param text string the command or script text the path was found in
+---@param at integer where in `text` the path was found
+---@param source string the whole call, where its variables are set
+---@param base string? the call's working directory
+---@param stored table<string, string>? values earlier Codex calls kept
+---@param keep_on_missing boolean? see `dir_at`
+---@return string
+local function resolve(path, text, at, source, base, stored, keep_on_missing)
+  return absolute(fill(path, source, stored), (dir_at(text, at, source, base, keep_on_missing)))
+end
+---The directories a tool call may have started in, most likely first. A
+---Codex call names its own. In Claude Code, the directory the scan followed
+---the shell to comes first, then the one the entry recorded, then the
+---session's. Each can be wrong: the recorded one lags behind some `cd`
+---commands, and following the shell misses a reset the result does not
+---report.
+---@param s table the session
+---@param input any the call's decoded input
+---@return string[]
+local function call_bases(s, input)
+  local bases, seen = {}, {}
+  local workdir = type(input) == 'table' and type(input.workdir) == 'string' and input.workdir or nil
+  for _, b in ipairs { workdir or false, s.shell_dir or false, s.entry_cwd or false, s.cwd or false } do
+    if b and not seen[b] then
+      seen[b] = true
+      table.insert(bases, b)
+    end
+  end
+  return bases
+end
+---Resolve a path against the first likely starting directory under which it
+---names a file that exists, trying each `cd` first as written and then as
+---failed. A file moved or deleted since exists under none, so it is resolved
+---against the directory the entry recorded, which is right more often than
+---the one followed from earlier calls, with each `cd` as written.
+---@param path string
+---@param text string
+---@param at integer
+---@param source string
+---@param bases string[] from `call_bases`
+---@param recorded string? the directory the entry recorded
+---@param stored table<string, string>?
+---@return string path
+---@return string? base the starting directory it was resolved against
+local function resolve_any(path, text, at, source, bases, recorded, stored)
+  for _, b in ipairs(bases) do
+    for _, keep in ipairs { false, true } do
+      local r = resolve(path, text, at, source, b, stored, keep)
+      if vim.uv.fs_stat(r) then return r, b end
+    end
+  end
+  local b = recorded or bases[1]
+  return resolve(path, text, at, source, b, stored), b
+end
+---The directory a command leaves the shell in, from the first likely starting
+---directory under which every `cd` target exists. Otherwise a `cd` to a
+---missing directory is taken as failed, which leaves the shell where it was.
+---@param cmd string
+---@param bases string[] from `call_bases`
+---@return string?
+local function end_dir(cmd, bases)
+  for _, b in ipairs(bases) do
+    local dir, found = dir_at(cmd, math.huge, cmd, b)
+    if found then return dir end
+  end
+  return (dir_at(cmd, math.huge, cmd, bases[1], true))
 end
 
 -- Whether a message, as bare text, sends the one before it again: the
@@ -342,6 +454,131 @@ end
 -- The user's own lines of a message, without lines quoting the agent.
 local function own_lines(text)
   return table.concat(vim.tbl_filter(function(l) return not vim.startswith(vim.trim(l), '>') end, vim.split(text, '\n', { plain = true })), '\n')
+end
+
+-- Repeated requests: the same instruction typed in more than one session or
+-- on more than one day, which a skill or rule could carry instead.
+
+-- Words too common to tell two requests apart, and words of agreement, so
+-- that "this makes sense" or "generally looks good" is not a request.
+local STOP = {}
+for w in
+  ([[a an the to of in on at for with and or but if so as is are was be been it its this that these those
+  i me my we our us you your he she they them there here what which who how why when where do does did done
+  can could would should will shall may might must just also very really please lets let s t ll re ve d m
+  not no yes ok okay sure then than too into from by about up out over all any some each every more most
+  make makes made sense good great looks look nice agree agreed generally thanks thank fine cool right correct]]):gmatch '%S+'
+do
+  STOP[w] = true
+end
+-- The most groups and examples a listing shows.
+local REPEAT_LIMIT = { groups = 40, examples = 5 }
+-- Sentences shorter or longer than these word counts are rarely a request.
+local REQUEST_WORDS = { min = 3, max = 25 }
+-- How alike two requests' word stems must be: the share of their combined
+-- stems that both have, and the fewest stems they must share.
+local SAME_REQUEST = { jaccard = 0.5, shared = 2 }
+
+---A typed sentence that may be a request.
+---@class Request
+---@field ts string when it was typed, in UTC
+---@field session string the session's ID
+---@field text string the sentence as typed
+---@field stems table<string, true> its content words, without endings
+
+---The content words of a sentence, cut to a rough stem so that "changing"
+---and "changes" match.
+---@param text string
+---@return table<string, true>
+local function stems(text)
+  local set = {}
+  for w in text:lower():gmatch "[%a']+" do
+    w = w:gsub("'", '')
+    if not STOP[w] and #w > 2 then
+      local stem = #w > 5 and (w:gsub('ing$', ''):gsub('ed$', ''):gsub('es$', ''):gsub('s$', '')) or w
+      set[stem] = true
+    end
+  end
+  return set
+end
+---The sentences of a typed message that may be requests: the user's own
+---lines, without pasted text, cut at line breaks and sentence ends.
+---@param m { ts: string, text: string }
+---@param session string
+---@return Request[]
+local function requests_in(m, session)
+  local own = own_lines(m.text):gsub('<pasted_content.-</pasted_content[^>]*>', '')
+  local list = {}
+  for line in own:gmatch '[^\n]+' do
+    -- A sentence ends at a mark followed by a space, or at the end of the
+    -- line, so a file name such as AGENTS.md or a link does not split it.
+    local sentences, from = {}, 1
+    for stop, after in line:gmatch '()[%.!%?]+%s+()' do
+      table.insert(sentences, line:sub(from, (tonumber(stop) or 1) - 1))
+      from = tonumber(after) or from
+    end
+    table.insert(sentences, line:sub(from))
+    for _, sentence in ipairs(sentences) do
+      local words = select(2, sentence:gsub('%S+', ''))
+      if words >= REQUEST_WORDS.min and words <= REQUEST_WORDS.max then
+        table.insert(list, { ts = m.ts, session = session, text = vim.trim(sentence), stems = stems(sentence) })
+      end
+    end
+  end
+  return list
+end
+---Whether two sets of stems are alike enough to be the same request.
+---@param a table<string, true>
+---@param b table<string, true>
+---@return boolean
+local function same_request(a, b)
+  local shared, total = 0, 0
+  for w in pairs(a) do
+    total = total + 1
+    if b[w] then shared = shared + 1 end
+  end
+  for w in pairs(b) do
+    if not a[w] then total = total + 1 end
+  end
+  return shared >= SAME_REQUEST.shared and total > 0 and shared / total >= SAME_REQUEST.jaccard
+end
+---Group requests that share their wording, keeping each group the user made
+---in more than one session or on more than one day, most widespread first.
+---@param requests Request[] in time order
+---@return { requests: Request[], sessions: integer, days: integer }[]
+local function repeated(requests)
+  local groups = {}
+  for _, r in ipairs(requests) do
+    local home
+    for _, g in ipairs(groups) do
+      if same_request(g.requests[1].stems, r.stems) then
+        home = g
+        break
+      end
+    end
+    if home then
+      table.insert(home.requests, r)
+    else
+      table.insert(groups, { requests = { r } })
+    end
+  end
+  local kept = {}
+  for _, g in ipairs(groups) do
+    local sessions, days = {}, {}
+    for _, r in ipairs(g.requests) do
+      sessions[r.session] = true
+      -- The day in the user's time zone, as TZ sets it.
+      days[tostring(os.date('%m-%d', epoch(r.ts)))] = true
+    end
+    g.sessions, g.days = vim.tbl_count(sessions), vim.tbl_count(days)
+    if g.sessions > 1 or g.days > 1 then table.insert(kept, g) end
+  end
+  table.sort(kept, function(a, b)
+    if a.sessions ~= b.sessions then return a.sessions > b.sessions end
+    if a.days ~= b.days then return a.days > b.days end
+    return #a.requests > #b.requests
+  end)
+  return kept
 end
 -- Whether most words of the shorter message appear in the same order in the
 -- other, as when the user edits a message and sends it again. Lines quoting
@@ -394,6 +631,11 @@ local function new_session(harness, path)
     ever = {},
     calls = {},
     quiet_calls = {},
+    evidence_calls = {},
+    comment_calls = {},
+    call_dirs = {},
+    notes = {},
+    unread_lists = {},
     stored = {},
     compactions = 0,
     compaction_times = {},
@@ -662,62 +904,102 @@ local VAR_WRITERS = {
   [=[Path%(%s*([%a_][%w_]*)%s*%)%.write_text%(]=],
   [=[writeFileSync%(%s*([%a_][%w_]*)%s*,]=],
 }
+---A Markdown path that a command or script writes, with where it was found,
+---so that the `cd` commands before it can be applied.
+---@class WriteMatch
+---@field path string the path as written
+---@field text string the command or script text it was found in
+---@field at integer where in `text` it was found
+
+---@param cmds string[] the call's shell commands
+---@param source string the whole call
+---@return WriteMatch[]
 local function script_writes(cmds, source)
+  ---@type WriteMatch[]
   local found = {}
-  for _, cmd in ipairs(cmds) do
-    cmd = fill(cmd, source)
+  ---@param path string
+  ---@param text string
+  ---@param at integer|string a position, which the language server types as
+  ---  a string when it comes from a `()` capture in `gmatch`
+  local function add(path, text, at)
+    table.insert(found, {
+      path = path,
+      text = text,
+      at = tonumber(at) --[[@as integer]],
+    })
+  end
+  -- The filled commands, so that a script given its file as an argument can
+  -- be credited below.
+  local filled = {}
+  for _, raw in ipairs(cmds) do
+    local cmd = fill(raw, source)
+    table.insert(filled, cmd)
+    local from = 1
     for _, v in ipairs(verbs(cmd)) do
       local seg = v.seg
-      if (v.verb == 'sed' or v.verb == 'perl') and seg:find '%s%-[%w]*i' then
-        for path in seg:gmatch(MD) do
-          found[path] = true
-        end
-      elseif v.verb == 'tee' then
-        for path in seg:gmatch(MD) do
-          found[path] = true
-        end
+      local seg_at = cmd:find(seg, from, true) or from
+      from = seg_at + #seg
+      local writes = (v.verb == 'sed' or v.verb == 'perl') and seg:find '%s%-[%w]*i' or v.verb == 'tee'
+      for at, path in (writes and seg or ''):gmatch('()' .. MD) do
+        add(path, cmd, seg_at + at - 1)
       end
     end
-    for path in cmd:gmatch('[^%d&]>>?%s*[\'"]?' .. MD) do
-      found[path] = true
+    for at, path in cmd:gmatch('()[^%d&]>>?%s*[\'"]?' .. MD) do
+      add(path, cmd, at)
     end
   end
+  -- A script tool, such as Codex's `exec`, quotes each shell command inside
+  -- its own source, so a `cd` there applies only within that command.
+  local scripted = source ~= table.concat(cmds, '\n')
+  ---Credit a path found in the whole source to the command that holds it.
+  ---@param path string
+  ---@param at integer|string where in `source` it was found
+  local function add_from_source(path, at)
+    for _, cmd in ipairs(scripted and filled or {}) do
+      local i = cmd:find(path, 1, true)
+      if i then return add(path, cmd, i) end
+    end
+    add(path, source, at)
+  end
   for _, w in ipairs(WRITERS) do
-    for path in source:gmatch(w) do
-      found[path] = true
+    for at, path in source:gmatch('()' .. w) do
+      add_from_source(path, at)
     end
   end
   -- A write through a variable that the same script set to a Markdown path,
   -- or to one of the script's arguments, such as `python3 - doc.md <<EOF`.
   -- A path built from a loop's variable, as in `for f in ["a.md", "b.md"]:`
   -- followed by `p = Path(f)`, takes each Markdown name the script lists.
-  local from_args = source:find [=[open%(%s*sys%.argv%[%d+%]%s*,%s*['"][wa]]=]
+  local from_args = source:find [=[open%(%s*sys%.argv%[%d+%]%s*,%s*['"][wa]]=] ~= nil
+  -- A path taken from a variable is credited at the write call, which runs
+  -- in the directory of the command that started the script.
   for _, w in ipairs(VAR_WRITERS) do
-    for var in source:gmatch(w) do
-      local at = '%f[%w_]' .. var .. '%s*=%s*'
-      local path = source:match(at .. '[%w_.]*Path%(%s*[\'"]([^\'"]+%.md)[\'"]') or source:match(at .. '[\'"]([^\'"]+%.md)[\'"]')
-      if path then found[path] = true end
-      local loop_var = source:match(at .. '[%w_.]*Path%(%s*([%a_][%w_]*)%s*%)')
+    for call_at, var in source:gmatch('()' .. w) do
+      local def = '%f[%w_]' .. var .. '%s*=%s*'
+      local path = source:match(def .. '[%w_.]*Path%(%s*[\'"]([^\'"]+%.md)[\'"]') or source:match(def .. '[\'"]([^\'"]+%.md)[\'"]')
+      if path then add_from_source(path, call_at) end
+      local loop_var = source:match(def .. '[%w_.]*Path%(%s*([%a_][%w_]*)%s*%)')
       if loop_var and source:find('%f[%w_]for%s[^\n]-%f[%w_]' .. loop_var .. '%f[^%w_][^\n]-%sin%s') then
         for name in source:gmatch [=[[%(%[,]%s*['"]([^'"%s]+%.md)['"]]=] do
-          found[name] = true
+          add_from_source(name, call_at)
         end
       end
-      if source:find(at .. '[%w_.(]*sys%.argv%[%d+%]') then from_args = true end
+      if source:find(def .. '[%w_.(]*sys%.argv%[%d+%]') then from_args = true end
     end
   end
-  if from_args then
-    for _, cmd in ipairs(cmds) do
-      for _, v in ipairs(verbs(fill(cmd, source))) do
-        if v.verb:match '^python' or v.verb == 'uv' then
-          for path in v.seg:gmatch(MD) do
-            found[path] = true
-          end
+  for _, cmd in ipairs(from_args and filled or {}) do
+    local from = 1
+    for _, v in ipairs(verbs(cmd)) do
+      local seg_at = cmd:find(v.seg, from, true) or from
+      from = seg_at + #v.seg
+      if v.verb:match '^python' or v.verb == 'uv' then
+        for at, path in v.seg:gmatch('()' .. MD) do
+          add(path, cmd, seg_at + at - 1)
         end
       end
     end
   end
-  return pairs(found)
+  return found
 end
 -- Tools that publish prose outside the file system, by name.
 local WRITE_TOOLS = {
@@ -746,6 +1028,15 @@ local function quiet_failure(cmds)
 end
 -- Text that agents typed into other terminals, collected from every session.
 local sent_by_agents = {}
+---Whether a tool call reads earlier friction evidence: an agent's saved
+---memories or this script's output. Those quote old shell failures and
+---editor names, so their results are not measured again.
+---@param input any the call's decoded input
+---@return boolean
+local function reads_evidence(input)
+  local text = str(input)
+  return text:find '/%.claude/projects/[^/]+/memory/' ~= nil or text:find('.codex/memories', 1, true) ~= nil or text:find('scan.lua', 1, true) ~= nil
+end
 -- A tool call. Skill loads always update the session state; `active` says
 -- whether the call also counts toward this scan.
 local function tool_call(s, ts, name, input, active)
@@ -760,7 +1051,15 @@ local function tool_call(s, ts, name, input, active)
     local partial = coverage(lines, input.file_path) == 'partial'
     load(s, input.file_path:match '([%w%-_]+)/SKILL%.md$' or pointer_skill(input.file_path), ts, active, false, partial)
   end
-  local base = type(input) == 'table' and type(input.workdir) == 'string' and input.workdir or s.cwd_now or s.cwd
+  local bases = call_bases(s, input)
+  local base = bases[1]
+  -- Claude Code's shell keeps the directory a command ends in for the next
+  -- call, once the result shows that the command worked.
+  s.last_call_dir = name == 'Bash' and cmds[1] and end_dir(cmds[1], bases) or nil
+  s.last_call_evidence = reads_evidence(input)
+  -- An agent lists the comments on its own review. Other Hunk commands can
+  -- print every open review, including another session's.
+  s.last_call_comments = str(input):find('comment list', 1, true) ~= nil
   for _, cmd in ipairs(cmds) do
     local dir = first_cd { cmd }
     if dir and dir:find('$', 1, true) then dir = nil end
@@ -826,15 +1125,29 @@ local function tool_call(s, ts, name, input, active)
     end
   end
   if (name == 'Edit' or name == 'Write' or name == 'MultiEdit') and type(input) == 'table' and type(input.file_path) == 'string' then
-    if input.file_path:match '%.md$' then doc_edit(s, resolve(input.file_path, '', base), ts) end
+    local path = resolve(input.file_path, '', 1, '', base)
+    if path and input.file_path:match '%.md$' then doc_edit(s, path, ts) end
   end
-  -- Each Markdown file this call writes, counted once per call.
+  -- Each Markdown file this call writes, counted once per call. A write after
+  -- a failed `cd` did not happen.
   local written = {}
-  for path in source:gmatch '%*%*%* [AU][a-z]+ File: ([^\n\\"\']-%.md)%f[^%w_.-]' do
-    written[resolve(vim.trim(path), source, base, cmds, s.stored)] = true
+  -- A path that names a file only from another starting directory shows
+  -- where the shell really was, so the scan follows the shell from there.
+  local recorded = name == 'Bash' and s.entry_cwd or nil
+  local function add_written(path, text, at)
+    local r, b = resolve_any(path, text, at, source, bases, recorded, s.stored)
+    if not r then return end
+    written[r] = true
+    if name == 'Bash' and b and b ~= base and vim.uv.fs_stat(r) then
+      s.shell_dir, base = b, b
+      s.last_call_dir = end_dir(cmds[1], { b })
+    end
   end
-  for path in script_writes(cmds, source) do
-    written[resolve(path, source, base, cmds, s.stored)] = true
+  for at, raw in source:gmatch '()%*%*%* [AU][a-z]+ File: ([^\n\\"\']-%.md)%f[^%w_.-]' do
+    add_written(vim.trim(raw), source, at)
+  end
+  for _, w in ipairs(script_writes(cmds, source)) do
+    add_written(w.path, w.text, w.at)
   end
   for _, cmd in ipairs(cmds) do
     for _, v in ipairs(verbs(cmd)) do
@@ -870,9 +1183,14 @@ local function tool_call(s, ts, name, input, active)
     if shown then table.insert(s.greps, show(ts) .. ' TOOL ' .. around(shown, GREP)) end
   end
 end
-local function tool_result(s, ts, text, is_error)
+---@param s table the session
+---@param ts string
+---@param text string the result as plain text
+---@param is_error boolean? whether the call failed
+---@param evidence boolean? whether the call read earlier friction evidence
+local function tool_result(s, ts, text, is_error, evidence)
   if is_error then s.errors = s.errors + 1 end
-  measure(s, RM, ts, text)
+  if not evidence then measure(s, RM, ts, text) end
   if GREP and hit(GREP, text) then table.insert(s.greps, show(ts) .. ' RES  ' .. around(text, GREP)) end
 end
 -- Codex shortens long tool output and says so. A full skill read whose
@@ -900,6 +1218,107 @@ local function compact(s, active, ts)
   end
   s.since_compaction = {}
   s.compacted_at = epoch(ts)
+end
+
+---The text of a Claude Code tool result, whose content is a string or a list
+---of text blocks.
+---@param content any
+---@return string
+local function result_text(content)
+  if type(content) == 'string' then return content end
+  local parts = {}
+  for _, b in ipairs(type(content) == 'table' and content or {}) do
+    if type(b) == 'table' and type(b.text) == 'string' then table.insert(parts, b.text) end
+  end
+  return table.concat(parts, '\n')
+end
+---Follow Claude Code's shell to the directory a command left it in. The
+---shell keeps it when the command worked, and the result says so when the
+---harness moved the shell back to the session's directory.
+---@param s table the session
+---@param id string? the call's ID
+---@param text string the call's result
+---@param is_error boolean? whether the call failed
+local function follow_shell(s, id, text, is_error)
+  local dir = id and s.call_dirs[id]
+  if id then s.call_dirs[id] = nil end
+  local reset = text:match 'Shell cwd was reset to ([^\n]+)'
+  if reset then
+    s.shell_dir = vim.trim(reset)
+  elseif dir and not is_error then
+    s.shell_dir = dir
+  end
+end
+
+---A comment the user wrote in a Hunk review.
+---@class ReviewComment
+---@field ts string when the user wrote it, in UTC
+---@field text string
+---@field file string? the file it is on
+---@field tags string[]? the measures it matched
+
+-- Each review comment counts once, however often agents list it.
+local seen_comments = {}
+---The decoded value of a string field in JSON text, or nil.
+---@param chunk string
+---@param key string
+---@return string?
+local function json_string(chunk, key)
+  local _, quote = chunk:find('"' .. key .. '"%s*:%s*"')
+  if not quote then return nil end
+  local i = quote + 1
+  while i <= #chunk do
+    local c = chunk:sub(i, i)
+    if c == '"' then
+      local ok, v = pcall(vim.json.decode, chunk:sub(quote, i))
+      return ok and type(v) == 'string' and v or nil
+    end
+    i = i + (c == '\\' and 2 or 1)
+  end
+  return nil
+end
+---Keep the comments the user wrote in Hunk within the range, from the
+---`comments` list that `hunk session comment list --json` prints in a tool
+---result. Other lists in the same output, such as the `reviewNotes` of every
+---open review that `hunk session list` prints, are left out. Hunk prints each
+---comment's `noteId` first, and the user's start with `user:`. A comment
+---counts by when the user wrote it, not when an agent listed it. A bracket
+---inside a comment's text can cut its list short.
+---@param s table the session
+---@param text string the tool result
+---@return boolean listed whether the text holds a `comments` list, even an empty one
+local function review_comments(s, text)
+  local listed = false
+  for list in text:gmatch '"comments"%s*:%s*(%b[])' do
+    listed = true
+    local starts = {}
+    for at in list:gmatch '()"noteId"%s*:%s*"user:' do
+      table.insert(starts, at)
+    end
+    for i, at in ipairs(starts) do
+      local chunk = list:sub(at, (starts[i + 1] or #list + 1) - 1)
+      local id, created = chunk:match '"noteId"%s*:%s*"([^"]+)"', chunk:match '"createdAt"%s*:%s*"([^"]+)"'
+      local body = json_string(chunk, 'body')
+      local key = id and created and id .. '|' .. created
+      if key and body and not seen_comments[key] then
+        seen_comments[key] = true
+        ---@type ReviewComment
+        local comment = { ts = created, text = body, file = chunk:match '"filePath"%s*:%s*"([^"]+)"' }
+        if in_range(created) then table.insert(s.notes, comment) end
+      end
+    end
+  end
+  return listed
+end
+---Note a comment listing the script could not read, unless the call failed,
+---so that a review can read it by hand.
+---@param s table the session
+---@param ts string
+---@param text string the call's result
+---@param failed boolean? whether the call failed
+local function unread_list(s, ts, text, failed)
+  if failed or text:find('No active Hunk session', 1, true) then return end
+  table.insert(s.unread_lists, { ts = ts, text = text })
 end
 
 -- A continued or resumed session copies entries from the session it came
@@ -932,7 +1351,11 @@ local function read(path, harness)
       end
       if harness == 'claude' then
         s.cwd = s.cwd or d.cwd
-        s.cwd_now = d.cwd or s.cwd_now
+        -- An entry's recorded directory can differ from the shell's, before or
+        -- after a `cd` the shell kept, so the shell is also followed from the
+        -- session's directory; see `follow_shell` and `call_bases`.
+        s.shell_dir = s.shell_dir or d.cwd
+        s.entry_cwd = d.cwd or s.entry_cwd
         s.start = s.start or (ts ~= '' and ts or nil)
         local a = type(d.attachment) == 'table' and d.attachment or {}
         if d.type == 'continued-in' and d.continuedInSessionId then
@@ -961,7 +1384,14 @@ local function read(path, harness)
               loaded_by_slash(s, b.text or '', ts, active)
               if not d.isMeta then first_message(s, b.text) end
               if active and not d.isMeta then typed(s, ts, b.text or '') end
-            elseif b.type == 'tool_result' and active then
+            elseif b.type == 'tool_result' then
+              local raw = result_text(b.content)
+              follow_shell(s, b.tool_use_id, raw, b.is_error)
+              -- A list piped into another format, such as through `jq`, keeps
+              -- no note IDs or times to count by.
+              if s.comment_calls[b.tool_use_id] and not review_comments(s, raw) and active then unread_list(s, ts, raw, b.is_error) end
+            end
+            if b.type == 'tool_result' and active then
               local text = plain(b.content)
               -- The user's answers to the question tool, without the questions.
               if
@@ -976,7 +1406,7 @@ local function read(path, harness)
                 if #answers > 0 then typed(s, ts, table.concat(answers, '\n')) end
               end
               local quiet = s.quiet_calls[b.tool_use_id] and text:find '^Exit code 1%f[%D]'
-              tool_result(s, ts, text, b.is_error and not quiet)
+              tool_result(s, ts, text, b.is_error and not quiet, s.evidence_calls[b.tool_use_id])
             end
           end
         elseif d.type == 'assistant' then
@@ -984,6 +1414,9 @@ local function read(path, harness)
             if b.type == 'tool_use' then
               tool_call(s, ts, b.name, b.input, active)
               if b.id and s.last_call_quiet then s.quiet_calls[b.id] = true end
+              if b.id and s.last_call_evidence then s.evidence_calls[b.id] = true end
+              if b.id and s.last_call_comments then s.comment_calls[b.id] = true end
+              if b.id and s.last_call_dir then s.call_dirs[b.id] = s.last_call_dir end
             elseif b.type == 'text' then
               if active then measure(s, AM, ts, b.text or '') end
               replied(s, b.text, ts)
@@ -1000,12 +1433,24 @@ local function read(path, harness)
           -- The summary is encrypted, so treat earlier skill reads as gone.
           compact(s, active, ts)
         elseif d.type == 'response_item' then
-          if p.type == 'function_call_output' or p.type == 'custom_tool_call_output' then shortened(s, p.call_id, str(p.output or '')) end
+          if p.type == 'function_call_output' or p.type == 'custom_tool_call_output' then
+            shortened(s, p.call_id, str(p.output or ''))
+            -- The output can wrap the command's output in JSON of its own.
+            if s.comment_calls[p.call_id] then
+              local text = plain(decoded(p.output or ''))
+              local listed = review_comments(s, str(p.output or ''))
+              listed = review_comments(s, text) or listed
+              local failed = str(p.output or ''):find 'exited with code [1-9]' ~= nil
+              if not listed and active then unread_list(s, ts, text, failed) end
+            end
+          end
           if p.type == 'function_call' or p.type == 'custom_tool_call' then
             s.call_loads = {}
             tool_call(s, ts, p.name, p.arguments or p.input or '', active)
             if p.call_id and #s.call_loads > 0 then s.calls[p.call_id] = s.call_loads end
             if p.call_id and s.last_call_quiet then s.quiet_calls[p.call_id] = true end
+            if p.call_id and s.last_call_evidence then s.evidence_calls[p.call_id] = true end
+            if p.call_id and s.last_call_comments then s.comment_calls[p.call_id] = true end
             s.call_loads = nil
           elseif p.type == 'message' and p.role == 'assistant' then
             local t = plain(p.content)
@@ -1029,7 +1474,7 @@ local function read(path, harness)
             local raw = str(p.output or '')
             local failed = raw:find 'exited with code [1-9]' or raw:find 'exit_code[\\"]*:%s*[1-9]'
             local quiet = s.quiet_calls[p.call_id] and (raw:find 'exited with code 1%f[%D]' or raw:find 'exit_code[\\"]*:%s*1%f[%D]')
-            tool_result(s, ts, plain(decoded(p.output or '')), failed and not quiet)
+            tool_result(s, ts, plain(decoded(p.output or '')), failed and not quiet, s.evidence_calls[p.call_id])
           end
         end
       end
@@ -1111,7 +1556,7 @@ end
 -- Sort typed messages into the user's own and those an agent sent, then
 -- measure the user's own.
 local sent_blob = table.concat(sent_by_agents, '\n')
-local seen_messages, sessions, quiet, total = {}, {}, {}, { typed = 0, agent_sent = 0, resent = 0 }
+local seen_messages, sessions, quiet, total = {}, {}, {}, { typed = 0, comments = 0, agent_sent = 0, resent = 0 }
 for _, s in ipairs(read_sessions) do
   local kept = {}
   for _, m in ipairs(s.typed) do
@@ -1158,11 +1603,25 @@ for _, s in ipairs(read_sessions) do
       end
     end
   end
+  -- The user's Hunk comments get the same measures, counted apart from typed
+  -- messages so that rates per typed message stay comparable.
+  table.sort(s.notes, function(a, b) return a.ts < b.ts end)
+  for _, n in ipairs(s.notes) do
+    n.tags = {}
+    local own = own_lines(n.text)
+    for _, k in ipairs(USER_MEASURES) do
+      if hit(UM[k], own) then
+        table.insert(n.tags, k)
+        count(s, 'comment ' .. k, n.ts, own, UM[k])
+      end
+    end
+  end
   local wanted = not opts.session or s.id:find(opts.session, 1, true)
-  local active_session = #kept > 0 or #s.agent_sent > 0 or s.skill_commands > 0 or next(s.counts) or next(s.doc_files) or s.launches > 0
+  local active_session = #kept > 0 or #s.notes > 0 or #s.agent_sent > 0 or s.skill_commands > 0 or next(s.counts) or next(s.doc_files) or s.launches > 0
   -- The totals cover every matching session; --grep prints only those with a match.
   if wanted and active_session then
     total.typed = total.typed + #s.typed
+    total.comments = total.comments + #s.notes
     total.agent_sent = total.agent_sent + #s.agent_sent
     total.resent = total.resent + s.resent
     for k, v in pairs(s.counts) do
@@ -1199,6 +1658,33 @@ out 'Sessions that are still running can change these counts between runs.'
 if #opts.exclude > 0 then out('Excluded sessions: ' .. table.concat(opts.exclude, ', ')) end
 if #quiet > 0 then out_list('Sessions with entries in the range that are not listed: ', quiet) end
 out ''
+-- With --repeats, list only the requests the user repeated.
+if opts.repeats then
+  local requests = {}
+  for _, s in ipairs(sessions) do
+    for _, m in ipairs(s.typed) do
+      vim.list_extend(requests, requests_in(m, s.id))
+    end
+  end
+  table.sort(requests, function(a, b) return a.ts < b.ts end)
+  local groups = repeated(requests)
+  out(('Repeated requests: %d groups, from %d sentences in %d typed messages'):format(#groups, #requests, total.typed))
+  for i, g in ipairs(groups) do
+    if i > REPEAT_LIMIT.groups then
+      out(('\n  (%d more groups; narrow the range to see them)'):format(#groups - REPEAT_LIMIT.groups))
+      break
+    end
+    out(('\n  %d times in %d sessions on %d days'):format(#g.requests, g.sessions, g.days))
+    for n, r in ipairs(g.requests) do
+      if n > REPEAT_LIMIT.examples then
+        out(('    (%d more)'):format(#g.requests - REPEAT_LIMIT.examples))
+        break
+      end
+      out(('    %s %s %s'):format(show(r.ts), short_id(r.session), oneline(r.text, 160)))
+    end
+  end
+  return
+end
 for _, s in ipairs(sessions) do
   local names, earlier = {}, {}
   for name, when in pairs(s.loaded) do
@@ -1233,7 +1719,17 @@ for _, s in ipairs(sessions) do
     end
     goto next_session
   end
-  out(('   typed %d  resent %d  sent by agents %d  compactions %d  tool errors %d'):format(#s.typed, s.resent, #s.agent_sent, s.compactions, s.errors))
+  out(
+    ('   typed %d  review comments %d  resent %d  sent by agents %d  compactions %d  tool errors %d'):format(
+      #s.typed,
+      #s.notes,
+      s.resent,
+      #s.agent_sent,
+      s.compactions,
+      s.errors
+    )
+  )
+  if #s.unread_lists > 0 then out(('   review comment lists in another format %d, printed with --messages'):format(#s.unread_lists)) end
   if #s.compaction_times > 0 then out_list('   compacted at ', s.compaction_times) end
   if s.compacted_before then out('   last compacted before the range at ' .. s.compacted_before) end
   out_list('   skills in the range, with the first time and the number of loads: ', #names > 0 and names or { 'none' })
@@ -1301,6 +1797,15 @@ for _, s in ipairs(sessions) do
         end
       end
     end
+    for _, n in ipairs(s.notes) do
+      if not opts.tagged or #n.tags > 0 then
+        local tags = #n.tags > 0 and '[' .. table.concat(n.tags, ',') .. '] ' or ''
+        out(('   %s %sreview comment on %s: %s'):format(show(n.ts), tags, n.file or '?', oneline(n.text, 400)))
+      end
+    end
+    for _, l in ipairs(s.unread_lists) do
+      out(('   %s review comment list in another format: %s'):format(show(l.ts), oneline(l.text, 400)))
+    end
     for _, m in ipairs(s.replaced) do
       out(('   %s sent again soon after: %s'):format(show(m.ts), oneline(m.text, 200)))
     end
@@ -1317,4 +1822,10 @@ for _, k in ipairs(keys) do
   local n = total[k] or 0
   local rate = total.typed > 0 and n * 100 / total.typed or 0
   out(('  %-16s %4d  (%.1f per 100 typed messages)'):format(k, n, rate))
+end
+out(('\nReview comments the user wrote in Hunk: %d'):format(total.comments))
+for _, k in ipairs(USER_MEASURES) do
+  local n = total['comment ' .. k] or 0
+  local rate = total.comments > 0 and n * 100 / total.comments or 0
+  out(('  %-16s %4d  (%.1f per 100 review comments)'):format(k, n, rate))
 end
