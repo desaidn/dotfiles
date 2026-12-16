@@ -25,9 +25,10 @@ comments inside code follow the `coding` skill.
    reader must leave with: the decision, the ask, or the news. For a section,
    it is what that section shows. If you cannot write it, you are not ready to
    draft.
-4. **Draft takeaway first, in a narrative order.** Open with the takeaway and
-   put the support beneath it. Apply the rules below while drafting, not as a
-   later pass.
+4. **Draft takeaway first, in the user's voice.** Read
+   [the user's voice](references/voice.md) first. Open with the takeaway and
+   put the support beneath it, in a narrative order. Apply the rules below
+   while drafting, not as a later pass.
 5. **Prune.** Read each sentence on its own and cut it if the reader would not
    miss it, including statements that are obvious from the context, always
    true, or no longer relevant after a revision. Deleting beats rewording.
@@ -38,6 +39,14 @@ comments inside code follow the `coding` skill.
 6. **Check every rule** below and the workflow's rules for sentences, words,
    and sources across the whole draft, then reread it as a reader who has not
    seen the conversation.
+7. **Link and compare.** Search the draft for identifiers written without a
+   link, such as review, ticket, commit, and document IDs. Link each one, to
+   the exact line or section when there is one. Then compare the draft with
+   the agent versions in
+   [the rewrites the user asked for](references/voice.md#rewrites-they-asked-for)
+   and in the private examples that file points to, and rewrite each
+   sentence that makes the same mistake. The draft is done
+   when no unlinked identifier remains and no sentence matches one.
 
 ## Rules
 
@@ -136,6 +145,9 @@ inventing, and linking apply throughout. A document adds two more:
   propose a write-up that repeats existing documentation.
 - **No editorializing.** Let the facts carry the weight. Cut dramatic lines and
   flourishes.
+- **Teams and roles, not people.** Refer to the team, the role, or the
+  release that a step depends on. A person appears only as the author or a
+  contact, written as their `@alias`.
 
 ## Medium
 
@@ -147,12 +159,16 @@ inventing, and linking apply throughout. A document adds two more:
 - **Chat message or request.** One or two sentences unless the user asks for
   more. Research before asking a broad question. Say what you are already
   doing, then ask for the specific events, references, or decision you need.
-  Lead with the point and bold the ask or the key claim. Use the format the
-  user gives.
+  Lead with the point. In a request, bold only the ask. A personal note is
+  plain text that reads the way the user types. Use the format the user
+  gives.
 - **Status update or standup.** Report patterns and themes at the audience's
   level, not individual cases. Keep it short and in the user's format.
 - **Meeting invite.** One or two sentences on what will be discussed, plus any
   context the attendees need. Leave out scheduling detail.
+- **Handoff.** Write it for any engineer who picks up the work, with the
+  sections Overview, Current State, Problem Statement, and Next Steps. Each
+  next step names an outcome and leaves the method to whoever does it.
 - **Code review and pull request descriptions.** Follow the workflow's
   delivery rule: Notes and Testing sections, describing the change itself.
 - **Replies to review comments.** Answer where the comment was made, and only

@@ -79,7 +79,9 @@ inside it also follow the `coding` skill.
 
 Explain things in simple terms without jargon. Write as though having a
 conversation. Use headings, lists, and emphasis only when they help the
-reader.
+reader. The writing skill's
+[voice reference](skills/writing/references/voice.md) shows how the user
+writes and the rewrites they asked for. Write the way they do.
 
 Sentences:
 
