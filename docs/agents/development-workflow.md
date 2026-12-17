@@ -272,6 +272,9 @@ Questions and read-only discussion need none of the following.
 Load the guide that matches the step and follow it in full. Terminal guides
 come from the installed tools or the shared skills. If a required guide is
 unavailable, say which one is missing and stop before taking that step.
+After a compaction or a resume, load each guide again before you next use it.
+A harness can drop a guide, or restore the copy from when it was last loaded,
+which misses any change made since then.
 
 - **`coding`**, before writing or changing code, including its names,
   structure, comments, and doc comments.
