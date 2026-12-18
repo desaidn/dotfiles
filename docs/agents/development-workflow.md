@@ -259,9 +259,10 @@ Questions and read-only discussion need none of the following.
   the template. Pushing, cleanup of
   branches and worktrees, and other onward steps need their own authorization.
 - **Adversarial review.** Before first opening a committed snapshot for
-  review, run adversarial review agents. Reviewers look for problems,
-  verifiers try to disprove each finding, and, for local work, an implementer
-  fixes the confirmed ones. Skip them when the user asks.
+  review, confirm a review level with the user, then run adversarial review
+  agents. Reviewers try to break the change, verifiers try to disprove each
+  finding, and, for local work, an implementer fixes the confirmed ones. Skip
+  them when the user asks.
 - **Concurrent humans.** Recheck Git state and rerun validation after
   concurrent human operations.
   No ref or checkout is reserved against human use.

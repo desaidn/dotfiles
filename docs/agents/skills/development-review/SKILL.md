@@ -67,26 +67,75 @@ conclusions, and no other agent's discussion. Use the harness's subagents.
 When the user wants to watch them, or the harness has none, launch each agent
 in its own tab rooted in the checkout. Forbid every agent from starting
 further agents. If no agent is
-available, do each pass yourself, cold, and say so.
+available, do each pass yourself, cold, and say so. Reviewers and verifiers
+run code only in a scratch copy of the head commit. It can be a clone outside
+the checkout that they delete afterward. When the project's tools run only
+inside its workspace, the copy is a new workspace at the head commit. They
+change nothing outside the copy, such as the user's configuration, terminal
+sessions, or remote systems. When a command would change the user's
+configuration, they run it with a temporary `HOME`. Only the implementer
+changes the checkout.
 
-1. **Reviewers look for problems.** Start up to three read-only reviewers,
-   each with one focus: behavior and failure paths; tests and validation; or
-   scope, needless complexity, and documentation the change makes stale.
-   Combine focuses for a small change. Give each the checkout, the base and
-   head IDs, the stated goal, the project's instructions, and its validation
-   commands. Ask each to try to break the change, and to report every finding
-   with its file, line, and a concrete failing scenario.
+Choose the level first. Show what each level runs, one line each, recommend
+one with its reason, and ask the user to confirm it. Skip the question when
+the user already named a level or asked to skip the agents. With no one to
+ask, use High.
+
+- **High**, recommended for code: three reviewers, one per focus, up to three
+  verifiers, and the implementer. Reviewers also use the change end to end,
+  the way its users would.
+- **Medium**, recommended for tooling, scripts, configuration, and
+  documents: two reviewers, one verifier for all their findings, and the
+  implementer. Reviewers check the main cases, the behavior the change adds
+  or changes, and its edge cases.
+- **Low**, recommended instead of Medium for a small change with little
+  risk: one reviewer only reads the change and runs the validation. Do the
+  verifier and implementer steps yourself.
+
+1. **Reviewers try to break the change.** Give each reviewer one focus, and
+   combine focuses when the level has fewer reviewers than focuses. Give each
+   the level, the checkout, the base and head IDs, the stated goal, the
+   decisions the user made, the project's instructions, and its validation
+   commands.
+   - **Code.** The focuses are:
+     - behavior, used as a user would, including whether existing behavior
+       still works;
+     - tests and failure paths; and
+     - scope, simplicity, and documentation the change makes stale. This
+       reviewer asks whether simpler, more readable code would do the same
+       job.
+
+     A reviewer breaks the change by running it against the head commit, not
+     only by reading it. It runs the tests, then tries inputs the tests do not
+     cover: empty, malformed, boundary, or very large values, and missing
+     files or permissions. It also tries a failing dependency and running the
+     change twice. At High, it also generates many inputs with a
+     property-based test when the language has a library for one.
+   - **Tooling, scripts, configuration, and documents.** The focuses are:
+     - facts: check every number, name, link, and command against its
+       source, and run the commands;
+     - a senior engineer's reading, such as a principal engineer's: does the
+       reasoning hold, and are the decisions and tradeoffs clear? Is anything
+       missing? Does it follow the field's practice for that kind of document
+       and respect the reader's time?
+     - the writing, against the `writing` skill.
+
+   A reviewer reports every command and input it tried and what happened,
+   including those that found nothing. Each finding gives its file and line
+   and the command, input, or source that shows it. A behavior finding from
+   reading alone says why it could not be run.
 2. **Verifiers try to disprove each finding.** Merge duplicate findings,
    reject any that would undo a decision the user made, and split the rest
-   across a few verifiers. Give each verifier the findings but not the
-   reviewers' reasoning. A verifier reproduces each failure against the head
-   commit, in its own scratch copy outside the checkout, such as a detached
-   worktree it removes afterward. A reproduction is a failing test or command,
-   or, when none can show the failure, a concrete scenario traced through the
-   exact lines of code or text. The verifier rejects a finding when:
+   across the verifiers the level allows. Give each verifier the findings and
+   the project's instructions, but not the reviewers' reasoning. A verifier
+   reproduces each failure against the head commit. A reproduction is a
+   failing test or command, the source a claim contradicts, or, when none can
+   show the failure, a concrete scenario traced through the exact lines of
+   code or text. The verifier rejects a finding when:
    - the failure does not reproduce, or needs an input or state the code
      cannot reach;
-   - it is a style preference or a risk with no failing scenario;
+   - it is a style preference that no project rule or required skill states,
+     or a risk with no failing scenario;
    - its fix would add more code or complexity than the problem costs; or
    - the problem was there before the change. Report it to the user
      separately.
@@ -105,9 +154,10 @@ implementer's commits yourself: read the diff, confirm each reproduction now
 passes, and confirm validation passed. Then redo section 1 for the new head
 and tree, and open the whole change from its base. In the review, add a note
 at each fix that says what was wrong, and an actionable note for each
-confirmed finding left unfixed. In the conversation, report how many findings
-the reviewers raised, how many were confirmed, fixed, and rejected, and why
-each was rejected.
+confirmed finding left unfixed. In the conversation, report the level and
+what the reviewers ran. Then report how many findings they raised, how many a
+command showed, and how many were confirmed, fixed, and rejected. Give the
+reason for each rejection.
 
 ## 3. Open Neovim and Hunk
 
