@@ -68,10 +68,14 @@ see [the Install Contract](AGENTS.md#install-contract) for its exact scope.
 | `docs/agents/skills/<name>/`          | `~/.agents/skills/<name>`, `~/.claude/skills/<name>` | Shared global skills                                                        |
 | `nvim/`                               | `~/.config/nvim/`                                    | kickstart-based config using native `vim.pack`                              |
 | `rex/macos.sh`                        | macOS `com.superlogical.rex` preferences             | Manually applied Rex appearance settings                                    |
+| `terminal-browser/settings.json`      | `~/.config/terminal-browser/settings.json`           | terminal-browser with usage and crash reports off                           |
+| `terminal-browser/show-page`          | `~/.local/bin/show-page`                             | Opens a page beside the calling pane; Plannotator's browser                 |
 | `tmux/`                               | `~/.config/tmux/`                                    | Fallback multiplexer; 1-indexed windows and panes                           |
 | `zsh/.zshrc`                          | `~/.zshrc`                                           | λ prompt; no OMZ dependency                                                 |
 
-Mutable runtime state (Herdr, Hunk, Herdr app) stays local and untracked.
+Mutable runtime state (Herdr, Hunk, Herdr app, terminal-browser) stays local
+and untracked. `install.sh` also runs [Plannotator](plannotator/README.md#setup)'s
+own installer.
 
 ## Daily workspace
 
@@ -127,7 +131,9 @@ semantics and safety guarantees.
 Usage guides: [Neovim](nvim/README.md), [Herdr app](herdr-app/README.md),
 [Herdr TUI](herdr/README.md), [tmux](tmux/README.md),
 [LazyGit](lazygit/README.md), [Fish](fish/README.md), [Zsh](zsh/README.md),
-[Ghostty](ghostty/README.md), and [Rex](rex/README.md).
+[Ghostty](ghostty/README.md), [Rex](rex/README.md),
+[terminal-browser](terminal-browser/README.md), and
+[Plannotator](plannotator/README.md).
 
 Agent guidance: [AGENTS.md](AGENTS.md) owns constraints, the dependency
 inventory, and the install/uninstall contracts; the

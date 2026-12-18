@@ -433,6 +433,7 @@ manage_workflow_link() {
 
 # Global skills shared by Codex and pi (~/.agents/skills) and Claude Code.
 SKILL_SOURCES=(
+    docs/agents/skills/browser-pages
     docs/agents/skills/coding
     docs/agents/skills/development-review
     docs/agents/skills/herdr-app
@@ -495,8 +496,13 @@ if (( RESTORE_BACKUPS == 1 )); then
         .config/mise/conf.d/00-dotfiles.toml \
         .config/mise/conf.d
     restore_direct nvim .config/nvim
+    restore_nested \
+        terminal-browser/settings.json \
+        .config/terminal-browser/settings.json \
+        .config/terminal-browser
     restore_direct tmux .config/tmux
     restore_direct zsh/.zshrc .zshrc
+    restore_direct terminal-browser/show-page .local/bin/show-page
 else
     remove_owned fish .config/fish
     remove_owned ghostty .config/ghostty
@@ -508,8 +514,13 @@ else
         .config/mise/conf.d/00-dotfiles.toml \
         .config/mise/conf.d
     remove_owned nvim .config/nvim
+    remove_owned \
+        terminal-browser/settings.json \
+        .config/terminal-browser/settings.json \
+        .config/terminal-browser
     remove_owned tmux .config/tmux
     remove_owned zsh/.zshrc .zshrc
+    remove_owned terminal-browser/show-page .local/bin/show-page
 fi
 
 manage_herdr_app_configs
@@ -532,6 +543,8 @@ backups=(
     "$HOME"/.config/hunk/config.toml.bak.*
     "$HOME"/.config/mise/conf.d.bak.*
     "$HOME"/.config/mise/conf.d/00-dotfiles.toml.bak.*
+    "$HOME"/.config/terminal-browser/settings.json.bak.*
+    "$HOME"/.local/bin/show-page.bak.*
     "$HOME"/.zshrc.bak.*
     "$HERDR_APP_DIRECTORY".bak.*
     "$HERDR_APP_DIRECTORY"/*.bak.*

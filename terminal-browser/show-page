@@ -1,0 +1,78 @@
+#!/bin/sh
+# show-page URL
+#
+# Opens a web page beside the terminal pane that runs it. Agents run it to
+# show the user a page, and Plannotator runs it as PLANNOTATOR_BROWSER.
+#
+# The first page in a Rex tab opens in a terminal-browser split to the right
+# of the calling pane, and focus stays on that pane. Later pages open as tabs
+# in that browser. Without terminal-browser, Rex opens the page in the browser
+# of the computer running the Rex app, and other terminals use the system
+# browser. See terminal-browser/README.md for the setup and its limits.
+
+usage() {
+    printf 'usage: %s URL\n' "${0##*/}" >&2
+}
+
+# Prints the key of the first terminal-browser open in this terminal tab, or
+# nothing. `terminal-browser ls` marks those rows with "(this tab)".
+browser_in_this_tab() {
+    terminal-browser ls 2>/dev/null | awk '/\(this tab\)$/ { print $1; exit }'
+}
+
+rex_command() {
+    if [ -n "${REX_BIN_DIR:-}" ] && [ -x "$REX_BIN_DIR/rex" ]; then
+        printf '%s\n' "$REX_BIN_DIR/rex"
+    else
+        command -v rex 2>/dev/null
+    fi
+}
+
+# Returns success once the page is open in terminal-browser.
+open_in_terminal_browser() {
+    url="$1"
+    command -v terminal-browser >/dev/null 2>&1 || return 1
+
+    browser="$(browser_in_this_tab)"
+    if [ -n "$browser" ]; then
+        terminal-browser new-tab --browser "$browser" "$url" >/dev/null 2>&1 && return 0
+    fi
+
+    # terminal-browser's own split moves focus to the browser, which would
+    # send the user's typing there. Rex can open the split without focus.
+    rex="$(rex_command)"
+    if [ -n "${REX_BLOCK:-}" ] && [ -n "$rex" ]; then
+        "$rex" split -b "$REX_BLOCK" --split=right --focus=false --shell=none -- \
+            terminal-browser open "$url" >/dev/null 2>&1 && return 0
+    fi
+
+    # Herdr TUI, tmux, and the other terminals terminal-browser supports.
+    terminal-browser new-tab "$url" >/dev/null 2>&1
+}
+
+# Returns success once another browser has the page.
+open_elsewhere() {
+    url="$1"
+    rex="$(rex_command)"
+    if [ -n "${REX_BLOCK:-}" ] && [ -n "$rex" ]; then
+        # `rex open` forwards localhost URLs to the computer running Rex.
+        "$rex" open "$url" >/dev/null 2>&1 && return 0
+    fi
+    case "$(uname -s)" in
+        Darwin) open "$url" ;;
+        *) command -v xdg-open >/dev/null 2>&1 && xdg-open "$url" ;;
+    esac
+}
+
+main() {
+    if [ "$#" -ne 1 ] || [ -z "$1" ]; then
+        usage
+        exit 2
+    fi
+    open_in_terminal_browser "$1" && exit 0
+    open_elsewhere "$1" && exit 0
+    printf '%s: no browser could open %s\n' "${0##*/}" "$1" >&2
+    exit 1
+}
+
+main "$@"

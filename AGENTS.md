@@ -84,6 +84,22 @@ of its Herdr core dependency, and the existing `herdr` Homebrew formula
 remains the independent TUI. Ghostty and Herdr app configuration is skipped on
 Linux.
 
+On both macOS and Linux, the installer provisions the `terminal-browser` cask
+the same way, keeping a `terminal-browser` command already on PATH. Agents use
+it to show pages beside the conversation; 0.19.0 is the validated baseline,
+which the installer does not enforce. Its agent control helper, which lets an
+agent click, type, and read in an open page, needs glibc 2.35 on Linux. On
+older Linux the installer adds Homebrew's `agent-browser` instead and unlinks
+the `node` and Python formulas it brings, so Mise keeps owning the runtimes on
+PATH. The [terminal-browser guide](terminal-browser/README.md#agent-control-on-older-linux)
+explains the check.
+
+Plannotator has no Homebrew formula. The installer runs Plannotator's own
+installer for its latest release, which is Plannotator's recommended install,
+and adds its Claude Code plugin where Claude Code is installed. Plannotator
+then owns its command, skills, hooks, and updates; the
+[Plannotator guide](plannotator/README.md#what-the-install-writes) lists them.
+
 Raycast provides the application launcher, and FlashSpace manages virtual
 workspaces. Only their installation is managed; their settings remain local.
 [Homebrew documents Raycast](https://formulae.brew.sh/cask/raycast) as
@@ -265,7 +281,10 @@ that workflow and the
 for coordinated work across worktrees, and the
 [`writing` skill](docs/agents/skills/writing/SKILL.md) for prose other people
 read, and the [`coding` skill](docs/agents/skills/coding/SKILL.md) for code
-and its comments. The repository installs its five shared skills for all three harnesses. Rex supplies its own skill.
+and its comments, and the
+[`browser-pages` skill](docs/agents/skills/browser-pages/SKILL.md) for pages
+shown beside the conversation. The repository installs its six shared skills
+for all three harnesses. Rex and terminal-browser supply their own skills.
 See
 [ADR 0016](docs/adr/0016-split-the-agent-workflow-into-rules-and-skills.md),
 [ADR 0017](docs/adr/0017-run-parallel-work-from-a-clean-root-checkout.md), and
@@ -312,6 +331,7 @@ workflow's rules here or in other repo docs; link to it.
 - **Terminal tool ↔ Editor**: flatten.nvim handles editor handoff from nested `nvim` calls back into the host Neovim; the shared terminal-tool module owns the opaque source marker and post-handoff policy while preserving the shell-owned `EDITOR` contract
 - **Neovim ↔ Terminal tools**: Neovim-owned terminal tools use `nvim/lua/custom/lib/terminal_tool.lua`: one persistent Tool Tab per selected tool instance, singleton by default and keyed by canonical Git checkout root for Hunk, with flatten.nvim for Editor Handoff and host tmux prefix and pane navigation kept upstream when using the fallback
 - **Shell ↔ Workspace manager**: Interactive zsh hands off to Fish with `exec fish` in both Rex and Herdr app.
+- **Agent ↔ Browser**: `show-page` opens a page in terminal-browser beside the calling pane, reusing the tab's browser and keeping focus in Rex; Plannotator opens its review pages through it. Hunk stays the Review Surface for code. See the [terminal-browser guide](terminal-browser/README.md#show-page).
 - **Runtime Management**: Mise owns language runtimes; Mason owns editor tooling
 - **Keybinding Constraints**: Option/Alt is reserved for FlashSpace workspace management; terminal shortcuts use Cmd or Ctrl modifiers instead, and Ghostty keeps its native word-navigation shortcuts. Herdr app uses `Ctrl-b` as its single command entry point; terminal clipboard and text-editing shortcuts remain native. See the [Herdr app key guide](herdr-app/README.md#keys).
 
@@ -348,6 +368,7 @@ harness, and agents load a skill only when its description matches the task:
 
 | Skill                                                                  | Purpose                                                                                                                                                                                                         |
 | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`browser-pages`](docs/agents/skills/browser-pages/SKILL.md)           | Pages shown beside the conversation: when a page helps, opening one with `show-page`, asking for comments in Plannotator, driving a page with terminal-browser, and closing what the agent opened               |
 | [`coding`](docs/agents/skills/coding/SKILL.md)                         | Code and its comments: reading dependency documentation first, raising tradeoffs, functional layered design, errors as data, the codebase ontology, reuse, comment conventions, and durable links               |
 | [`development-review`](docs/agents/skills/development-review/SKILL.md) | Review, findings, adversarial review on request, approval, landing, and optional delivery as a code review submission or GitHub pull request, with one procedure on every machine                               |
 | [`herdr-app`](docs/agents/skills/herdr-app/SKILL.md)                   | Driving Herdr app and `hc`: finding the agent's machine and tab, showing a tab when asked, starting and messaging agents, and harness-specific pitfalls                                                         |
@@ -356,6 +377,9 @@ harness, and agents load a skill only when its description matches the task:
 
 Rex manages its `rex` skill and supported harness hooks separately. See
 [Rex setup](rex/README.md#setup) for installation and status commands.
+terminal-browser links its own `terminal-browser` skill on first run.
+Plannotator's installer writes its `/plannotator-*` skills, and `install.sh`
+adds its Claude Code plugin; see [what the install writes](plannotator/README.md#what-the-install-writes).
 
 An existing skill with the same name, or a redirected skill directory, stops
 installation so that personal skills stay active. Repository-scoped skills
@@ -570,6 +594,20 @@ friction scan against synthetic transcripts under a temporary HOME.
   keeping generated files and runtime state local. Herdr manages its keymap,
   welcome flow, and shared preferences; custom files and existing app state
   are preserved. Linux skips the app and its configuration.
+- Install the `terminal-browser` cask on macOS and Linux only when no
+  `terminal-browser` command is on PATH. A recorded cask without its command
+  stops installation before linking. Link only its `settings.json`, keeping
+  `shortcuts.json` local, and link `show-page` into `~/.local/bin` as a single
+  file, never replacing that directory.
+- On Linux with glibc older than 2.35, install Homebrew's `agent-browser` and
+  unlink only the `node` and `python@*` formulas among its dependencies that
+  are linked. Other platforms keep terminal-browser's bundled helper.
+- Run Plannotator's installer from `https://plannotator.ai/install.sh`
+  unless `~/.local/bin/plannotator` and its skills already exist. Run it
+  without prompts and without its optional extra skills, after the Mise
+  runtimes so it can find Node.
+  Where the `claude` command exists, add the Plannotator marketplace and
+  plugin only when they are missing.
 - Link the complete shared workflow into Codex and pi global `AGENTS.md` files
   and Claude's global `rules/development-workflow.md`, including in degraded
   mode and when a harness is not installed. Honor validated `CODEX_HOME` and
@@ -585,7 +623,10 @@ friction scan against synthetic transcripts under a temporary HOME.
 - Do not provision a workflow executable, private Python environment, harness
   plugin, hooks, or new review-state storage. The shared document and the global
   skills under `docs/agents/skills/` are the only maintained workflow policy;
-  native harness loaders supply their contents.
+  native harness loaders supply their contents. The one exception is
+  Plannotator: its own installer writes its skills and agent hooks, and
+  `install.sh` adds its Claude Code plugin. Plannotator owns and updates those
+  files, and they hold no workflow policy.
 - Run `tests/install_test.sh` after installer, Brewfile, Mise manifest, or
   per-machine activation-template changes. It needs Neovim to execute the shared
   compatibility helper against simulated versions.

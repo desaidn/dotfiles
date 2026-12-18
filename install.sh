@@ -6,6 +6,8 @@ BREWFILE="$REPO_ROOT/Brewfile"
 MISE_BOOTSTRAP_CONFIG_DIR="$REPO_ROOT/mise"
 MISE_MANIFEST="$MISE_BOOTSTRAP_CONFIG_DIR/conf.d/00-dotfiles.toml"
 HOMEBREW_INSTALL_URL="https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh"
+# Plannotator's recommended installer, which installs its latest release.
+PLANNOTATOR_INSTALL_URL="https://plannotator.ai/install.sh"
 BREW_BIN=""
 GHOSTTY_BIN=""
 HERDR_APP_BIN=""
@@ -105,6 +107,7 @@ HERDR_APP_FILES=(
 )
 # Global skills shared by Codex and pi (~/.agents/skills) and Claude Code.
 SKILL_SOURCES=(
+    docs/agents/skills/browser-pages
     docs/agents/skills/coding
     docs/agents/skills/development-review
     docs/agents/skills/herdr-app
@@ -171,7 +174,8 @@ preflight_workflow_links() {
     local managed_targets=(
         .config/fish .config/ghostty .config/herdr/config.toml
         .config/hunk/config.toml .config/lazygit .config/mise/conf.d/00-dotfiles.toml
-        .config/nvim .config/tmux .zshrc
+        .config/nvim .config/terminal-browser/settings.json .config/tmux .zshrc
+        .local/bin/show-page
         .local/share/dotfiles/local.fish .local/share/dotfiles/local.zsh
         .claude/rules/development-workflow.md
     )
@@ -573,6 +577,96 @@ install_macos_casks() {
     install_macos_app FlashSpace flashspace
 }
 
+# terminal-browser is a Homebrew cask on both macOS and Linux. A copy that
+# another installer put on PATH stays untouched.
+install_terminal_browser() {
+    section "Installing terminal-browser"
+    if ! command -v terminal-browser >/dev/null 2>&1; then
+        if brew_cask_installed terminal-browser; then
+            die "Homebrew records the terminal-browser cask, but its command is missing; repair the cask and rerun"
+        fi
+        "$BREW_BIN" install --cask terminal-browser
+    fi
+    command -v terminal-browser >/dev/null 2>&1 ||
+        die "terminal-browser installation completed but its command is not on PATH"
+}
+
+# terminal-browser's agent control helper needs glibc 2.35 or newer. On older
+# Linux, Homebrew's agent-browser replaces it. Its node and Python formulas
+# are unlinked so that Mise's runtimes stay the only ones on PATH.
+install_terminal_browser_agent() {
+    local output version brew_prefix dependencies formula
+    [[ "$OS_NAME" == "Linux" ]] || return 0
+    # musl and other C libraries do not answer; the bundled helper is kept.
+    output="$(getconf GNU_LIBC_VERSION 2>/dev/null)" || return 0
+    version="${output#glibc }"
+    version_at_least "$version" "2.35" && return 0
+
+    section "Installing terminal-browser agent control for glibc $version"
+    if ! "$BREW_BIN" list --versions agent-browser >/dev/null 2>&1; then
+        "$BREW_BIN" install agent-browser
+    fi
+    brew_prefix="$("$BREW_BIN" --prefix)" ||
+        die "Homebrew is installed, but its prefix could not be determined"
+    [[ -x "$brew_prefix/bin/agent-browser" ]] ||
+        die "agent-browser installation completed but '$brew_prefix/bin/agent-browser' is missing"
+    dependencies="$("$BREW_BIN" deps agent-browser)" ||
+        die "could not list agent-browser's Homebrew dependencies"
+    while IFS= read -r formula; do
+        case "$formula" in
+            node|python@*)
+                # Homebrew records each linked formula in var/homebrew/linked.
+                if [[ -e "$brew_prefix/var/homebrew/linked/$formula" ]]; then
+                    "$BREW_BIN" unlink "$formula"
+                fi
+                ;;
+        esac
+    done <<<"$dependencies"
+}
+
+# Plannotator's recommended install: its command in ~/.local/bin, its
+# /plannotator-* skills, and hooks for the agents it finds, such as Codex.
+# Plannotator owns those files, and `plannotator update` updates them.
+install_plannotator() (
+    local staging
+    section "Installing Plannotator"
+    # A minimal install has the command but none of the skills.
+    if [[ -x "$HOME/.local/bin/plannotator" ]] &&
+        [[ -f "$HOME/.agents/skills/plannotator-annotate/SKILL.md" ]]
+    then
+        echo "Plannotator is already installed."
+    else
+        staging="$(mktemp -d)"
+        # Only this invocation's private download is removed.
+        trap '[[ ! -f "$staging/install.sh" ]] || unlink "$staging/install.sh"; rmdir "$staging"' EXIT
+        trap 'exit 1' HUP INT TERM
+        curl -fsSL "$PLANNOTATOR_INSTALL_URL" >"$staging/install.sh" ||
+            die "could not download the Plannotator installer from $PLANNOTATOR_INSTALL_URL"
+        bash "$staging/install.sh" --non-interactive --no-extras ||
+            die "the Plannotator installer failed; see its output above"
+    fi
+    install_plannotator_claude_plugin
+)
+
+# Plannotator's guide adds its Claude Code plugin after the installer, which
+# only updates a plugin that is already there. Claude Code is optional, so
+# machines without its command skip this step.
+install_plannotator_claude_plugin() {
+    local listing
+    command -v claude >/dev/null 2>&1 || return 0
+    listing="$(claude plugin list --json)" || die "could not list Claude Code plugins"
+    if [[ "$listing" == *'"plannotator@plannotator"'* ]]; then
+        return 0
+    fi
+    listing="$(claude plugin marketplace list --json)" ||
+        die "could not list Claude Code plugin marketplaces"
+    if [[ "$listing" != *'"backnotprop/plannotator"'* ]]; then
+        claude plugin marketplace add backnotprop/plannotator
+    fi
+    claude plugin install plannotator@plannotator --scope user
+    echo "Restart Claude Code to load the Plannotator plugin."
+}
+
 numeric_prefix() {
     local value="$1"
     value="${value%%[!0-9]*}"
@@ -881,6 +975,8 @@ preflight_links() {
         hunk/config.toml
         mise/conf.d/00-dotfiles.toml
         nvim/lua/custom/lib/neovim.lua
+        terminal-browser/show-page
+        terminal-browser/settings.json
         zsh/.zshrc
         templates/local.fish
         templates/local.zsh
@@ -910,6 +1006,9 @@ preflight_links() {
     done
     preflight_link_location herdr/config.toml .config/herdr/config.toml .config/herdr
     preflight_link_location hunk/config.toml .config/hunk/config.toml .config/hunk
+    preflight_link_location terminal-browser/settings.json \
+        .config/terminal-browser/settings.json .config/terminal-browser
+    preflight_link_location terminal-browser/show-page .local/bin/show-page
     if (( SKIP_MISE_RUNTIMES == 0 )); then
         preflight_link_location mise/conf.d/00-dotfiles.toml .config/mise/conf.d/00-dotfiles.toml .config/mise/conf.d
     fi
@@ -961,7 +1060,8 @@ preflight_herdr_app_directory() {
     for protected in "$REPO_ROOT" "$CODEX_DIRECTORY" "$PI_DIRECTORY" \
         "$HOME/.agents" "$HOME/.claude" "$LOCAL_DIR" "$HOME/.config/fish" "$HOME/.config/ghostty" \
         "$HOME/.config/herdr" "$HOME/.config/hunk" "$HOME/.config/lazygit" \
-        "$HOME/.config/mise" "$HOME/.config/nvim" "$HOME/.config/tmux"
+        "$HOME/.config/mise" "$HOME/.config/nvim" "$HOME/.config/terminal-browser" \
+        "$HOME/.config/tmux"
     do
         physical_protected="$(physical_path "$protected")"
         case "$physical_directory/" in
@@ -1036,8 +1136,13 @@ link_configs() (
         echo "  skipped:        $HOME/.config/mise/conf.d/00-dotfiles.toml (--skip-mise-runtimes)"
     fi
     link nvim        .config/nvim
+    link_nested terminal-browser/settings.json \
+        .config/terminal-browser/settings.json .config/terminal-browser
     link tmux        .config/tmux
     link zsh/.zshrc  .zshrc
+    # ~/.local/bin holds other tools and may be a symlink, so only the hook
+    # itself is linked, never the directory.
+    link terminal-browser/show-page .local/bin/show-page
     preflight_workflow_links
     link docs/agents/development-workflow.md "$CODEX_DIRECTORY/AGENTS.md"
     link docs/agents/development-workflow.md "$PI_DIRECTORY/AGENTS.md"
@@ -1079,6 +1184,8 @@ ensure_native_prerequisites
 ensure_homebrew
 install_brew_dependencies
 install_macos_casks
+install_terminal_browser
+install_terminal_browser_agent
 validate_brew_dependencies
 resolve_linux_fish_path
 if (( SKIP_MISE_RUNTIMES == 1 )); then
@@ -1087,6 +1194,8 @@ if (( SKIP_MISE_RUNTIMES == 1 )); then
 else
     install_mise_runtimes
 fi
+# After the runtimes: Plannotator's installer uses Node when it finds it.
+install_plannotator
 link_configs
 print_next_steps
 

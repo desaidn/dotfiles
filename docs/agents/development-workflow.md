@@ -290,6 +290,10 @@ which misses any change made since then.
   working as a manager or worker in such a group.
 - **`writing`**, before drafting or revising a document, message, review
   description, or other prose that people besides the user will read.
+- **`browser-pages`**, before showing the user a web page, a rendered
+  document, or HTML in a browser beside the conversation, asking for their
+  comments on a document, or acting in a page open in terminal-browser. Read
+  terminal-browser's bundled `terminal-browser` skill with it.
 - **Hunk's bundled skill**, read with `hunk skill show hunk-review`, before
   driving a live Hunk session. It matches the installed Hunk version.
 - **Herdr TUI's bundled skill**, read with `herdr --skill`, when the task runs

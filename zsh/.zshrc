@@ -5,6 +5,13 @@ fi
 export EDITOR=nvim
 export VISUAL=nvim
 export GIT_EDITOR=nvim
+# Plannotator opens its pages beside the agent with show-page, listens only on
+# this machine, and sends nothing to its share service or daily ping.
+# See plannotator/README.md.
+export PLANNOTATOR_BROWSER="$HOME/.local/bin/show-page"
+export PLANNOTATOR_REMOTE=0
+export PLANNOTATOR_SHARE=disabled
+export NO_ANON_PING=1
 
 setopt PROMPT_SUBST
 
@@ -26,6 +33,13 @@ alias nvim-reset='rm -rf ~/.local/share/nvim ~/.local/state/nvim ~/.cache/nvim'
 
 if [ -f "$HOME/.local/share/dotfiles/local.zsh" ]; then
     source "$HOME/.local/share/dotfiles/local.zsh"
+fi
+
+# install.sh adds Homebrew's agent-browser only where terminal-browser's
+# bundled helper cannot run (glibc older than 2.35). See
+# terminal-browser/README.md. After local.zsh, which puts Homebrew on PATH.
+if [[ -z "${TERMINAL_BROWSER_AGENT:-}" ]] && command -v agent-browser >/dev/null; then
+    export TERMINAL_BROWSER_AGENT="$(command -v agent-browser)"
 fi
 
 if [[ -o interactive && ! -v ZSH_EXECUTION_STRING ]] && command -v fish >/dev/null; then

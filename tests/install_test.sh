@@ -109,14 +109,38 @@ case "${1:-}" in
 esac
 SCRIPT
 
+    cat >"$FIXTURE_FAKE_BIN/getconf" <<'SCRIPT'
+#!/usr/bin/env bash
+[[ "${1:-}" == GNU_LIBC_VERSION ]] || exit 1
+if [[ -f "$DOTFILES_TEST_STATE/glibc-version" ]]; then
+    printf 'glibc %s\n' "$(cat "$DOTFILES_TEST_STATE/glibc-version")"
+else
+    printf 'glibc 2.39\n'
+fi
+SCRIPT
+
     cat >"$FIXTURE_FAKE_BIN/curl" <<'SCRIPT'
 #!/usr/bin/env bash
-cat <<'INSTALLER'
+case " $* " in
+    *" https://plannotator.ai/install.sh "*)
+        cat <<'INSTALLER'
+#!/usr/bin/env bash
+printf 'plannotator install %s\n' "$*" >>"$DOTFILES_TEST_LOG"
+mkdir -p "$HOME/.local/bin" "$HOME/.agents/skills/plannotator-annotate"
+printf '#!/usr/bin/env bash\nprintf "plannotator 0.29.42\\n"\n' >"$HOME/.local/bin/plannotator"
+chmod +x "$HOME/.local/bin/plannotator"
+: >"$HOME/.agents/skills/plannotator-annotate/SKILL.md"
+INSTALLER
+        ;;
+    *)
+        cat <<'INSTALLER'
 #!/usr/bin/env bash
 printf 'brew bootstrap\n' >>"$DOTFILES_TEST_LOG"
 cp "$DOTFILES_TEST_BREW_TEMPLATE" "$DOTFILES_TEST_FAKE_BIN/brew"
 chmod +x "$DOTFILES_TEST_FAKE_BIN/brew"
 INSTALLER
+        ;;
+esac
 SCRIPT
 
     cat >"$FIXTURE_FAKE_BIN/sudo" <<'SCRIPT'
@@ -563,6 +587,9 @@ case "${1:-}" in
                 name="$(cask_name "$@")"
                 [[ -e "$DOTFILES_TEST_STATE/cask-$name" ]]
                 ;;
+            *" agent-browser "*)
+                [[ -e "$DOTFILES_TEST_STATE/formula-agent-browser" ]]
+                ;;
             *)
                 exit 0
                 ;;
@@ -602,12 +629,35 @@ case "${1:-}" in
                         mkdir -p "$DOTFILES_TEST_FONT_DIR"
                         : >"$DOTFILES_TEST_FONT_DIR/JetBrainsMono-Regular.ttf"
                         ;;
+                    terminal-browser)
+                        cp "$DOTFILES_TEST_GENERIC_TEMPLATE" "$DOTFILES_TEST_FAKE_BIN/terminal-browser"
+                        chmod +x "$DOTFILES_TEST_FAKE_BIN/terminal-browser"
+                        ;;
                 esac
+                ;;
+            *" agent-browser "*)
+                # Like Homebrew, linking the formula links its runtimes too.
+                printf 'brew install agent-browser\n' >>"$DOTFILES_TEST_LOG"
+                : >"$DOTFILES_TEST_STATE/formula-agent-browser"
+                cp "$DOTFILES_TEST_GENERIC_TEMPLATE" "$DOTFILES_TEST_BREW_PREFIX/bin/agent-browser"
+                chmod +x "$DOTFILES_TEST_BREW_PREFIX/bin/agent-browser"
+                mkdir -p "$DOTFILES_TEST_BREW_PREFIX/var/homebrew/linked"
+                : >"$DOTFILES_TEST_BREW_PREFIX/var/homebrew/linked/node"
+                : >"$DOTFILES_TEST_BREW_PREFIX/var/homebrew/linked/python@3.15"
+                : >"$DOTFILES_TEST_BREW_PREFIX/var/homebrew/linked/sqlite"
                 ;;
             *)
                 install_formula_commands
                 ;;
         esac
+        ;;
+    deps)
+        [[ "${2:-}" == agent-browser ]] || exit 2
+        printf 'node\npython@3.15\nsqlite\n'
+        ;;
+    unlink)
+        printf 'brew unlink %s\n' "${2:-}" >>"$DOTFILES_TEST_LOG"
+        rm "$DOTFILES_TEST_BREW_PREFIX/var/homebrew/linked/${2:-}"
         ;;
     --prefix)
         printf '%s\n' "$DOTFILES_TEST_BREW_PREFIX"
@@ -620,6 +670,7 @@ SCRIPT
 
     chmod +x \
         "$FIXTURE_FAKE_BIN/curl" \
+        "$FIXTURE_FAKE_BIN/getconf" \
         "$FIXTURE_FAKE_BIN/sudo" \
         "$FIXTURE_FAKE_BIN/uname" \
         "$FIXTURE_FAKE_BIN/xcode-select" \
@@ -778,7 +829,7 @@ assert_workflow_links() {
     assert_symlink "$FIXTURE_HOME/.claude/rules/development-workflow.md" "$REPO_ROOT/docs/agents/development-workflow.md"
     local container skill
     for container in .agents/skills .claude/skills; do
-        for skill in coding development-review herdr-app parallel-worktrees writing; do
+        for skill in browser-pages coding development-review herdr-app parallel-worktrees writing; do
             assert_symlink "$FIXTURE_HOME/$container/$skill" "$REPO_ROOT/docs/agents/skills/$skill"
         done
     done
@@ -819,8 +870,12 @@ assert_non_mise_links() {
     assert_symlink "$FIXTURE_HOME/.config/hunk/config.toml" "$REPO_ROOT/hunk/config.toml"
     assert_symlink "$FIXTURE_HOME/.config/lazygit" "$REPO_ROOT/lazygit"
     assert_symlink "$FIXTURE_HOME/.config/nvim" "$REPO_ROOT/nvim"
+    assert_symlink "$FIXTURE_HOME/.config/terminal-browser/settings.json" \
+        "$REPO_ROOT/terminal-browser/settings.json"
     assert_symlink "$FIXTURE_HOME/.config/tmux" "$REPO_ROOT/tmux"
     assert_symlink "$FIXTURE_HOME/.zshrc" "$REPO_ROOT/zsh/.zshrc"
+    assert_symlink "$FIXTURE_HOME/.local/bin/show-page" \
+        "$REPO_ROOT/terminal-browser/show-page"
     assert_exists "$FIXTURE_HOME/.local/share/dotfiles/local.fish"
     assert_exists "$FIXTURE_HOME/.local/share/dotfiles/local.zsh"
 }
@@ -845,6 +900,8 @@ assert_common_links_removed() {
     assert_not_exists "$FIXTURE_CODEX_DIRECTORY/AGENTS.md"
     assert_not_exists "$FIXTURE_PI_DIRECTORY/AGENTS.md"
     assert_not_exists "$FIXTURE_HOME/.claude/rules/development-workflow.md"
+    assert_not_exists "$FIXTURE_HOME/.agents/skills/browser-pages"
+    assert_not_exists "$FIXTURE_HOME/.claude/skills/browser-pages"
     assert_not_exists "$FIXTURE_HOME/.agents/skills/coding"
     assert_not_exists "$FIXTURE_HOME/.claude/skills/coding"
     assert_not_exists "$FIXTURE_HOME/.agents/skills/development-review"
@@ -860,8 +917,10 @@ assert_common_links_removed() {
     assert_not_exists "$FIXTURE_HOME/.config/hunk/config.toml"
     assert_not_exists "$FIXTURE_HOME/.config/mise/conf.d/00-dotfiles.toml"
     assert_not_exists "$FIXTURE_HOME/.config/nvim"
+    assert_not_exists "$FIXTURE_HOME/.config/terminal-browser/settings.json"
     assert_not_exists "$FIXTURE_HOME/.config/tmux"
     assert_not_exists "$FIXTURE_HOME/.zshrc"
+    assert_not_exists "$FIXTURE_HOME/.local/bin/show-page"
 }
 
 test_macos_fresh_and_second_run() {
@@ -884,6 +943,9 @@ test_macos_fresh_and_second_run() {
     assert_log_count 1 "brew cask install font-jetbrains-mono" "$FIXTURE_LOG"
     assert_log_count 1 "brew cask install raycast" "$FIXTURE_LOG"
     assert_log_count 1 "brew cask install flashspace" "$FIXTURE_LOG"
+    assert_log_count 1 "brew cask install terminal-browser" "$FIXTURE_LOG"
+    assert_log_count 1 "plannotator install --non-interactive --no-extras" "$FIXTURE_LOG"
+    assert_log_count 0 "brew install agent-browser" "$FIXTURE_LOG"
     assert_log_count 1 "mise install" "$FIXTURE_LOG"
     assert_log_count 0 "apt-get update" "$FIXTURE_LOG"
 
@@ -896,6 +958,9 @@ test_macos_fresh_and_second_run() {
     assert_log_count 1 "brew cask install font-jetbrains-mono" "$FIXTURE_LOG"
     assert_log_count 1 "brew cask install raycast" "$FIXTURE_LOG"
     assert_log_count 1 "brew cask install flashspace" "$FIXTURE_LOG"
+    assert_log_count 1 "brew cask install terminal-browser" "$FIXTURE_LOG"
+    assert_log_count 1 "plannotator install --non-interactive --no-extras" "$FIXTURE_LOG"
+    assert_log_count 0 "brew install agent-browser" "$FIXTURE_LOG"
     assert_log_count 1 "mise install" "$FIXTURE_LOG"
     assert_log_prefix_count 0 "apt-get " "$FIXTURE_LOG"
     assert_eq "1" "$(count_zsh_backups)" "a second run should not create another zsh backup"
@@ -942,6 +1007,134 @@ test_desktop_apps_preserve_existing_installations() {
         assert_not_exists "$FIXTURE_HOME/.config"
     done
     pass "Raycast and FlashSpace preserve manual apps and reject damaged installations before linking"
+}
+
+test_terminal_browser_preserves_existing_installations() {
+    local os_name
+    for os_name in Darwin Linux; do
+        new_fixture "manual-terminal-browser-$os_name" "$os_name"
+        cp "$FIXTURE_GENERIC_TEMPLATE" "$FIXTURE_FAKE_BIN/terminal-browser"
+        chmod +x "$FIXTURE_FAKE_BIN/terminal-browser"
+        run_installer
+        assert_log_count 0 "brew cask install terminal-browser" "$FIXTURE_LOG"
+        assert_symlink "$FIXTURE_HOME/.config/terminal-browser/settings.json" \
+            "$REPO_ROOT/terminal-browser/settings.json"
+
+        new_fixture "missing-terminal-browser-$os_name" "$os_name"
+        : >"$FIXTURE_STATE/cask-terminal-browser"
+        run_installer failure
+        grep -Fq "terminal-browser cask, but its command is missing; repair the cask" "$FIXTURE_OUTPUT" ||
+            fail "missing terminal-browser command on $os_name did not explain repair"
+        assert_log_count 0 "brew cask install terminal-browser" "$FIXTURE_LOG"
+        assert_not_exists "$FIXTURE_HOME/.config"
+    done
+    pass "terminal-browser preserves other installations and rejects a damaged cask before linking"
+}
+
+test_terminal_browser_agent_control_needs_glibc_2_35() {
+    new_fixture old-glibc Linux
+    printf '2.34\n' >"$FIXTURE_STATE/glibc-version"
+    run_installer
+    assert_log_count 1 "brew install agent-browser" "$FIXTURE_LOG"
+    assert_log_count 1 "brew unlink node" "$FIXTURE_LOG"
+    assert_log_count 1 "brew unlink python@3.15" "$FIXTURE_LOG"
+    assert_log_count 0 "brew unlink sqlite" "$FIXTURE_LOG"
+    assert_exists "$FIXTURE_BREW_PREFIX/var/homebrew/linked/sqlite"
+
+    run_installer
+    assert_log_count 1 "brew install agent-browser" "$FIXTURE_LOG"
+    assert_log_prefix_count 2 "brew unlink " "$FIXTURE_LOG"
+
+    new_fixture current-glibc Linux
+    printf '2.35\n' >"$FIXTURE_STATE/glibc-version"
+    run_installer
+    assert_log_count 0 "brew install agent-browser" "$FIXTURE_LOG"
+    assert_log_prefix_count 0 "brew unlink " "$FIXTURE_LOG"
+    pass "agent control uses Homebrew's agent-browser only below glibc 2.35 and unlinks only its runtimes"
+}
+
+write_fake_plannotator() {
+    local skill="$1" plannotator="$FIXTURE_HOME/.local/bin/plannotator"
+    mkdir -p "${plannotator%/*}"
+    printf '#!/usr/bin/env bash\nprintf "plannotator 0.29.30\\n"\n' >"$plannotator"
+    chmod +x "$plannotator"
+    if [[ "$skill" == with-skills ]]; then
+        mkdir -p "$FIXTURE_HOME/.agents/skills/plannotator-annotate"
+        : >"$FIXTURE_HOME/.agents/skills/plannotator-annotate/SKILL.md"
+    fi
+}
+
+test_plannotator_full_install_runs_unless_present() {
+    local install_line="plannotator install --non-interactive --no-extras"
+
+    new_fixture plannotator-full Darwin
+    write_fake_plannotator with-skills
+    run_installer
+    assert_log_prefix_count 0 "plannotator install " "$FIXTURE_LOG"
+
+    new_fixture plannotator-minimal Linux
+    write_fake_plannotator without-skills
+    run_installer
+    assert_log_count 1 "$install_line" "$FIXTURE_LOG"
+    assert_exists "$FIXTURE_HOME/.agents/skills/plannotator-annotate/SKILL.md"
+    run_installer
+    assert_log_count 1 "$install_line" "$FIXTURE_LOG"
+    pass "Plannotator's full install runs once, and replaces a minimal install that lacks its skills"
+}
+
+write_fake_claude() {
+    cat >"$FIXTURE_FAKE_BIN/claude" <<'SCRIPT'
+#!/usr/bin/env bash
+printf 'claude %s\n' "$*" >>"$DOTFILES_TEST_LOG"
+case "$*" in
+    "plugin list --json")
+        if [[ -e "$DOTFILES_TEST_STATE/claude-plugin" ]]; then
+            printf '[{"id": "plannotator@plannotator", "scope": "user"}]\n'
+        else
+            printf '[]\n'
+        fi
+        ;;
+    "plugin marketplace list --json")
+        if [[ -e "$DOTFILES_TEST_STATE/claude-marketplace" ]]; then
+            printf '[{"name": "plannotator", "repo": "backnotprop/plannotator"}]\n'
+        else
+            printf '[]\n'
+        fi
+        ;;
+    "plugin marketplace add backnotprop/plannotator")
+        : >"$DOTFILES_TEST_STATE/claude-marketplace"
+        ;;
+    "plugin install plannotator@plannotator --scope user")
+        : >"$DOTFILES_TEST_STATE/claude-plugin"
+        ;;
+    *)
+        exit 2
+        ;;
+esac
+SCRIPT
+    chmod +x "$FIXTURE_FAKE_BIN/claude"
+}
+
+test_plannotator_claude_plugin_is_added_once() {
+    local add_line="claude plugin marketplace add backnotprop/plannotator"
+    local install_line="claude plugin install plannotator@plannotator --scope user"
+
+    new_fixture plannotator-plugin Darwin
+    write_fake_claude
+    run_installer
+    assert_log_count 1 "$add_line" "$FIXTURE_LOG"
+    assert_log_count 1 "$install_line" "$FIXTURE_LOG"
+    run_installer
+    assert_log_count 1 "$add_line" "$FIXTURE_LOG"
+    assert_log_count 1 "$install_line" "$FIXTURE_LOG"
+
+    new_fixture plannotator-plugin-marketplace Linux
+    write_fake_claude
+    : >"$FIXTURE_STATE/claude-marketplace"
+    run_installer
+    assert_log_count 0 "$add_line" "$FIXTURE_LOG"
+    assert_log_count 1 "$install_line" "$FIXTURE_LOG"
+    pass "the Plannotator Claude Code plugin and its marketplace are added once, only when Claude Code exists"
 }
 
 test_installer_requests_bash_shellenv() {
@@ -1178,7 +1371,7 @@ test_herdr_app_home_preflight_and_uninstall_are_safe() {
     fixture_repo="$FIXTURE_ROOT/repo"
     mkdir -p "$fixture_repo"
     cp "$REPO_ROOT/install.sh" "$REPO_ROOT/Brewfile" "$fixture_repo/"
-    for source_name in fish ghostty herdr hunk lazygit mise nvim tmux docs templates zsh; do
+    for source_name in fish ghostty herdr hunk lazygit mise nvim tmux docs templates terminal-browser zsh; do
         ln -s "$REPO_ROOT/$source_name" "$fixture_repo/$source_name"
     done
     FIXTURE_INSTALL_REPO_ROOT="$fixture_repo"
@@ -1303,6 +1496,9 @@ test_linux_manager_fresh_and_second_run() {
     assert_log_count 0 "brew cask install font-jetbrains-mono" "$FIXTURE_LOG"
     assert_log_count 0 "brew cask install raycast" "$FIXTURE_LOG"
     assert_log_count 0 "brew cask install flashspace" "$FIXTURE_LOG"
+    assert_log_count 1 "brew cask install terminal-browser" "$FIXTURE_LOG"
+    assert_log_count 1 "plannotator install --non-interactive --no-extras" "$FIXTURE_LOG"
+    assert_log_count 0 "brew install agent-browser" "$FIXTURE_LOG"
     assert_exists "$FIXTURE_FAKE_BIN/wl-copy"
     assert_exists "$FIXTURE_FAKE_BIN/xclip"
     grep -Fq "exec \"$FIXTURE_FAKE_BIN/fish\" -l" "$FIXTURE_OUTPUT" ||
@@ -1323,6 +1519,9 @@ test_linux_manager_fresh_and_second_run() {
     assert_log_count 0 "brew cask install font-jetbrains-mono" "$FIXTURE_LOG"
     assert_log_count 0 "brew cask install raycast" "$FIXTURE_LOG"
     assert_log_count 0 "brew cask install flashspace" "$FIXTURE_LOG"
+    assert_log_count 1 "brew cask install terminal-browser" "$FIXTURE_LOG"
+    assert_log_count 1 "plannotator install --non-interactive --no-extras" "$FIXTURE_LOG"
+    assert_log_count 0 "brew install agent-browser" "$FIXTURE_LOG"
     assert_common_links
     pass "fresh Linux/$manager provisioning and second-run no-op"
 }
@@ -1492,7 +1691,7 @@ test_neovim_check_failures_precede_configuration_links() {
         fixture_repo="$FIXTURE_ROOT/repo"
         mkdir -p "$fixture_repo/nvim/lua/custom/lib"
         cp "$REPO_ROOT/install.sh" "$REPO_ROOT/Brewfile" "$fixture_repo/"
-        for source_name in fish ghostty herdr herdr-app hunk lazygit mise templates tmux docs zsh; do
+        for source_name in fish ghostty herdr herdr-app hunk lazygit mise templates tmux docs terminal-browser zsh; do
             ln -s "$REPO_ROOT/$source_name" "$fixture_repo/$source_name"
         done
         FIXTURE_INSTALL_REPO_ROOT="$(cd "$fixture_repo" && pwd -P)"
@@ -2054,7 +2253,7 @@ test_link_preflight_prevents_partial_configuration() {
     cp "$REPO_ROOT/install.sh" "$REPO_ROOT/Brewfile" "$fixture_repo/"
     cp "$REPO_ROOT/templates/local.fish" "$REPO_ROOT/templates/local.zsh" \
         "$fixture_repo/templates/"
-    for source_name in fish ghostty herdr herdr-app hunk lazygit nvim tmux docs zsh; do
+    for source_name in fish ghostty herdr herdr-app hunk lazygit nvim tmux docs terminal-browser zsh; do
         ln -s "$REPO_ROOT/$source_name" "$fixture_repo/$source_name"
     done
     FIXTURE_INSTALL_REPO_ROOT="$(cd "$fixture_repo" && pwd -P)"
@@ -2096,7 +2295,7 @@ test_link_preflight_prevents_partial_configuration() {
     fixture_repo="$FIXTURE_ROOT/repo"
     mkdir -p "$fixture_repo"
     cp "$REPO_ROOT/install.sh" "$REPO_ROOT/Brewfile" "$fixture_repo/"
-    for source_name in fish ghostty herdr herdr-app hunk lazygit mise nvim tmux templates zsh; do
+    for source_name in fish ghostty herdr herdr-app hunk lazygit mise nvim tmux templates terminal-browser zsh; do
         ln -s "$REPO_ROOT/$source_name" "$fixture_repo/$source_name"
     done
     FIXTURE_INSTALL_REPO_ROOT="$(cd "$fixture_repo" && pwd -P)"
@@ -2115,7 +2314,7 @@ test_link_preflight_prevents_partial_configuration() {
     mkdir -p "$fixture_repo/docs/agents"
     cp "$REPO_ROOT/install.sh" "$REPO_ROOT/Brewfile" "$fixture_repo/"
     cp "$REPO_ROOT/docs/agents/development-workflow.md" "$fixture_repo/docs/agents/"
-    for source_name in fish ghostty herdr herdr-app hunk lazygit mise nvim tmux templates zsh; do
+    for source_name in fish ghostty herdr herdr-app hunk lazygit mise nvim tmux templates terminal-browser zsh; do
         ln -s "$REPO_ROOT/$source_name" "$fixture_repo/$source_name"
     done
     FIXTURE_INSTALL_REPO_ROOT="$(cd "$fixture_repo" && pwd -P)"
@@ -2123,7 +2322,7 @@ test_link_preflight_prevents_partial_configuration() {
     run_installer failure --skip-mise-runtimes
 
     grep -Fq \
-        "missing or invalid tracked skill: $FIXTURE_INSTALL_REPO_ROOT/docs/agents/skills/coding/SKILL.md" \
+        "missing or invalid tracked skill: $FIXTURE_INSTALL_REPO_ROOT/docs/agents/skills/browser-pages/SKILL.md" \
         "$FIXTURE_OUTPUT" ||
         fail "installer did not preflight the shared skill source"
     assert_log_count 0 "brew bootstrap" "$FIXTURE_LOG"
@@ -2139,7 +2338,7 @@ test_checkout_overlap_is_rejected_before_provisioning() {
         fixture_repo="$FIXTURE_HOME/$placement"
         mkdir -p "$fixture_repo"
         cp "$REPO_ROOT/install.sh" "$REPO_ROOT/Brewfile" "$fixture_repo/"
-        for source_name in fish ghostty herdr herdr-app hunk lazygit mise nvim tmux docs templates zsh; do
+        for source_name in fish ghostty herdr herdr-app hunk lazygit mise nvim tmux docs templates terminal-browser zsh; do
             cp -R "$REPO_ROOT/$source_name" "$fixture_repo/$source_name"
         done
         FIXTURE_INSTALL_REPO_ROOT="$(cd -P "$fixture_repo" && pwd -P)"
@@ -2581,6 +2780,10 @@ test_skip_mise_runtimes_completes_yum_setup
 test_skip_mise_runtimes_retains_existing_manifest
 test_macos_fresh_and_second_run
 test_desktop_apps_preserve_existing_installations
+test_terminal_browser_preserves_existing_installations
+test_terminal_browser_agent_control_needs_glibc_2_35
+test_plannotator_full_install_runs_unless_present
+test_plannotator_claude_plugin_is_added_once
 test_installer_requests_bash_shellenv
 test_ghostty_compatibility_precedes_configuration_links
 test_herdr_app_installation_preserves_existing_applications

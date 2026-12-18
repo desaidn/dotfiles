@@ -18,5 +18,5 @@ brew "uv"
 brew "xclip" if OS.linux?
 brew "wl-clipboard" if OS.linux?
 
-# install.sh provisions macOS casks separately so compatible manual
-# installations remain untouched. See AGENTS.md for the cask inventory.
+# install.sh provisions casks separately so compatible manual installations
+# remain untouched. See AGENTS.md for the cask inventory.
