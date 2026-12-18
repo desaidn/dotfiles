@@ -231,6 +231,27 @@ OSC 52 clipboard reads are disabled because
 they block waiting on the terminal, so pastes replay Neovim's own yanks.
 `:checkhealth vim.provider` reports the active provider.
 
+## Program resume
+
+In a terminal that supports the
+[Program Resume Protocol](https://www.superlogical.com/rex/docs/build/program-resume),
+such as Rex, Neovim keeps a Resume Session and asks the terminal to restart it
+with `nvim -S <Resume Session>`. After the terminal restarts, Neovim comes
+back with its tabs, windows, open files, and working directory. Terminal Tool
+Tabs such as lazygit and Hunk, file-tree windows, and help windows don't come
+back; open them again from the restored editor.
+
+Each Neovim has its own Resume Session in `~/.local/state/nvim/resume/`. Neovim
+saves it a second after each change to its windows or buffers. Quitting
+Neovim deletes it. When the terminal ends Neovim instead, the file stays so the
+terminal can resume it. Startup removes files that were last saved more than
+30 days ago, and `nvim-reset` removes them all. Rex trusts only this directory;
+see [Rex program resume](../rex/README.md#program-resume).
+
+Neovim removes the terminal's token from its environment at startup, so a
+program in one of its terminals can't ask the terminal to resume it in
+Neovim's place.
+
 ## Key Bindings
 
 Leader is `<Space>`. Search uses `<leader>s*`, toggles use `<leader>t*`, and

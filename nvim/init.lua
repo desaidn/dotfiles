@@ -39,6 +39,10 @@ do
 
   -- Enable faster startup by caching compiled Lua modules.
   vim.loader.enable()
+
+  -- Take the terminal's Program Resume token before anything starts a child
+  -- process. See lua/custom/program_resume.lua.
+  require('custom.program_resume').setup()
 end
 
 -- ============================================================

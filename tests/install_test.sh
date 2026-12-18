@@ -821,6 +821,8 @@ assert_non_mise_links() {
     assert_workflow_links
     assert_symlink "$FIXTURE_HOME/.config/fish" "$REPO_ROOT/fish"
     assert_symlink "$FIXTURE_HOME/.config/hunk/config.toml" "$REPO_ROOT/hunk/config.toml"
+    assert_symlink "$FIXTURE_HOME/.config/rex/init.lua" "$REPO_ROOT/rex/init.lua"
+    assert_symlink "$FIXTURE_HOME/.config/rex/agent-resume.sh" "$REPO_ROOT/rex/agent-resume.sh"
     assert_symlink "$FIXTURE_HOME/.config/lazygit" "$REPO_ROOT/lazygit"
     assert_symlink "$FIXTURE_HOME/.config/nvim" "$REPO_ROOT/nvim"
     assert_symlink "$FIXTURE_HOME/.config/terminal-browser/settings.json" \
@@ -854,6 +856,8 @@ assert_common_links_removed() {
     assert_not_exists "$FIXTURE_HOME/.claude/skills/writing"
     assert_not_exists "$FIXTURE_HOME/.config/fish"
     assert_not_exists "$FIXTURE_HOME/.config/hunk/config.toml"
+    assert_not_exists "$FIXTURE_HOME/.config/rex/init.lua"
+    assert_not_exists "$FIXTURE_HOME/.config/rex/agent-resume.sh"
     assert_not_exists "$FIXTURE_HOME/.config/mise/conf.d/00-dotfiles.toml"
     assert_not_exists "$FIXTURE_HOME/.config/nvim"
     assert_not_exists "$FIXTURE_HOME/.config/terminal-browser/settings.json"
@@ -1414,7 +1418,7 @@ test_neovim_check_failures_precede_configuration_links() {
         fixture_repo="$FIXTURE_ROOT/repo"
         mkdir -p "$fixture_repo/nvim/lua/custom/lib"
         cp "$REPO_ROOT/install.sh" "$REPO_ROOT/Brewfile" "$fixture_repo/"
-        for source_name in fish ghostty hunk lazygit mise templates tmux docs terminal-browser zsh; do
+        for source_name in fish ghostty hunk lazygit mise rex templates tmux docs terminal-browser zsh; do
             ln -s "$REPO_ROOT/$source_name" "$fixture_repo/$source_name"
         done
         FIXTURE_INSTALL_REPO_ROOT="$(cd "$fixture_repo" && pwd -P)"
@@ -1698,7 +1702,8 @@ test_uninstall_restores_latest_backups() {
         "$FIXTURE_HOME/.config/fish" \
         "$FIXTURE_HOME/.config/hunk" \
         "$FIXTURE_HOME/.config/mise" \
-        "$FIXTURE_HOME/user-mise"
+        "$FIXTURE_HOME/user-mise" \
+        "$FIXTURE_HOME/user-rex"
     printf 'original fish config\n' >"$FIXTURE_HOME/.config/fish/user.fish"
     printf 'original hunk config\n' >"$FIXTURE_HOME/.config/hunk/config.toml"
     printf 'original zsh config\n' >"$FIXTURE_HOME/.zshrc"
@@ -1707,7 +1712,11 @@ test_uninstall_restores_latest_backups() {
     printf 'newer lazygit config\n' >"$FIXTURE_HOME/.config/lazygit.bak.0008"
     printf 'user mise fragment\n' >"$FIXTURE_HOME/user-mise/99-user.toml"
     ln -s "$FIXTURE_HOME/user-mise" "$FIXTURE_HOME/.config/mise/conf.d"
+    printf 'user rex config\n' >"$FIXTURE_HOME/user-rex/init.lua"
+    ln -s "$FIXTURE_HOME/user-rex" "$FIXTURE_HOME/.config/rex"
     run_installer
+    assert_symlink "$FIXTURE_HOME/.config/rex/init.lua" "$REPO_ROOT/rex/init.lua"
+    assert_symlink "$FIXTURE_HOME/.config/rex/agent-resume.sh" "$REPO_ROOT/rex/agent-resume.sh"
 
     run_uninstaller 0 --restore
 
@@ -1728,6 +1737,11 @@ test_uninstall_restores_latest_backups() {
     assert_symlink "$FIXTURE_HOME/.config/mise/conf.d" "$FIXTURE_HOME/user-mise"
     grep -Fxq 'user mise fragment' "$FIXTURE_HOME/.config/mise/conf.d/99-user.toml" ||
         fail "restored Mise parent lost its content"
+    # Both Rex links share one container, so its backup returns once both go.
+    assert_symlink "$FIXTURE_HOME/.config/rex" "$FIXTURE_HOME/user-rex"
+    grep -Fxq 'user rex config' "$FIXTURE_HOME/.config/rex/init.lua" ||
+        fail "restored Rex container lost its content"
+    assert_not_exists "$FIXTURE_HOME/user-rex/agent-resume.sh"
 
     ln -s "$REPO_ROOT/mise/conf.d/00-dotfiles.toml" \
         "$FIXTURE_HOME/user-mise/00-dotfiles.toml"
@@ -1976,7 +1990,7 @@ test_link_preflight_prevents_partial_configuration() {
     cp "$REPO_ROOT/install.sh" "$REPO_ROOT/Brewfile" "$fixture_repo/"
     cp "$REPO_ROOT/templates/local.fish" "$REPO_ROOT/templates/local.zsh" \
         "$fixture_repo/templates/"
-    for source_name in fish ghostty hunk lazygit nvim tmux docs terminal-browser zsh; do
+    for source_name in fish ghostty hunk lazygit nvim rex tmux docs terminal-browser zsh; do
         ln -s "$REPO_ROOT/$source_name" "$fixture_repo/$source_name"
     done
     FIXTURE_INSTALL_REPO_ROOT="$(cd "$fixture_repo" && pwd -P)"
@@ -2018,7 +2032,7 @@ test_link_preflight_prevents_partial_configuration() {
     fixture_repo="$FIXTURE_ROOT/repo"
     mkdir -p "$fixture_repo"
     cp "$REPO_ROOT/install.sh" "$REPO_ROOT/Brewfile" "$fixture_repo/"
-    for source_name in fish ghostty hunk lazygit mise nvim tmux templates terminal-browser zsh; do
+    for source_name in fish ghostty hunk lazygit mise nvim rex tmux templates terminal-browser zsh; do
         ln -s "$REPO_ROOT/$source_name" "$fixture_repo/$source_name"
     done
     FIXTURE_INSTALL_REPO_ROOT="$(cd "$fixture_repo" && pwd -P)"
@@ -2037,7 +2051,7 @@ test_link_preflight_prevents_partial_configuration() {
     mkdir -p "$fixture_repo/docs/agents"
     cp "$REPO_ROOT/install.sh" "$REPO_ROOT/Brewfile" "$fixture_repo/"
     cp "$REPO_ROOT/docs/agents/development-workflow.md" "$fixture_repo/docs/agents/"
-    for source_name in fish ghostty hunk lazygit mise nvim tmux templates terminal-browser zsh; do
+    for source_name in fish ghostty hunk lazygit mise nvim rex tmux templates terminal-browser zsh; do
         ln -s "$REPO_ROOT/$source_name" "$fixture_repo/$source_name"
     done
     FIXTURE_INSTALL_REPO_ROOT="$(cd "$fixture_repo" && pwd -P)"
@@ -2061,7 +2075,7 @@ test_checkout_overlap_is_rejected_before_provisioning() {
         fixture_repo="$FIXTURE_HOME/$placement"
         mkdir -p "$fixture_repo"
         cp "$REPO_ROOT/install.sh" "$REPO_ROOT/Brewfile" "$fixture_repo/"
-        for source_name in fish ghostty hunk lazygit mise nvim tmux docs templates terminal-browser zsh; do
+        for source_name in fish ghostty hunk lazygit mise nvim rex tmux docs templates terminal-browser zsh; do
             cp -R "$REPO_ROOT/$source_name" "$fixture_repo/$source_name"
         done
         FIXTURE_INSTALL_REPO_ROOT="$(cd -P "$fixture_repo" && pwd -P)"

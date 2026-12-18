@@ -43,5 +43,24 @@ if [[ -z "${TERMINAL_BROWSER_AGENT:-}" ]] && command -v agent-browser >/dev/null
 fi
 
 if [[ -o interactive && ! -v ZSH_EXECUTION_STRING ]] && command -v fish >/dev/null; then
+    # Rex resumes a program by running it at zsh's first prompt, which exec
+    # fish never reaches. Rex's startup file leaves the program's arguments in
+    # rex_argv, a name Rex does not document, so fish runs them instead with
+    # fish/functions/__dotfiles_resume_program.fish. See rex/README.md.
+    # Rex unsets rex_argv when it resumes nothing, and "${rex_argv[@]}" then
+    # gives one empty word, so check its length first.
+    if (( ${#rex_argv} )); then
+        # Inside fish's single quotes only \\ and \' are escapes:
+        # https://fishshell.com/docs/current/language.html#quotes
+        () {
+            local backslash='\' quote="'" word
+            local -a words
+            for word in "${rex_argv[@]}"; do
+                word=${word//$backslash/$backslash$backslash}
+                words+=("$quote${word//$quote/$backslash$quote}$quote")
+            done
+            exec fish --init-command="__dotfiles_resume_program ${(j: :)words}"
+        }
+    fi
     exec fish
 fi

@@ -293,7 +293,7 @@ workflow's rules here or in other repo docs; link to it.
 
 ### File Organization
 
-- Each configured application maintains its own subdirectory under the repo root, mirroring the XDG layout under `~/.config/`; Hunk links only `config.toml` so mutable state stays untracked.
+- Each configured application maintains its own subdirectory under the repo root, mirroring the XDG layout under `~/.config/`; Hunk links only `config.toml` so mutable state stays untracked, and Rex links only `init.lua` and `agent-resume.sh`.
 - The always-loaded portable agent rules live in `docs/agents/development-workflow.md`; harness-global instruction paths link directly to it. Procedures that are needed only at certain steps belong in global skills. Keep dotfiles-specific constraints here.
 - Global skills live in `docs/agents/skills/<name>/SKILL.md` using the Agent Skills format and are linked into `~/.agents/skills/` (Codex and pi) and `~/.claude/skills/` (Claude Code). Keep each skill harness-neutral, with harness differences as short notes inside it. Point to installed upstream guides such as `rex skill show` instead of copying them. Repository-scoped skills stay in `.agents/skills/`; do not put a global skill there, because Codex would list it twice inside this checkout.
 - Follow tool-specific guidance where present: [Neovim](nvim/AGENTS.md) and
@@ -316,7 +316,7 @@ workflow's rules here or in other repo docs; link to it.
 - **Shell ↔ Editor**: Fish and zsh own the global editor contract (`EDITOR`, `VISUAL`, and `GIT_EDITOR` all point to `nvim`)
 - **Terminal tool ↔ Editor**: flatten.nvim handles editor handoff from nested `nvim` calls back into the host Neovim; the shared terminal-tool module owns the opaque source marker and post-handoff policy while preserving the shell-owned `EDITOR` contract
 - **Neovim ↔ Terminal tools**: Neovim-owned terminal tools use `nvim/lua/custom/lib/terminal_tool.lua`: one persistent Tool Tab per selected tool instance, singleton by default and keyed by canonical Git checkout root for Hunk, with flatten.nvim for Editor Handoff and host tmux prefix and pane navigation kept upstream when using the fallback
-- **Shell ↔ Workspace manager**: Interactive zsh hands off to Fish with `exec fish` in Rex.
+- **Shell ↔ Workspace manager**: Interactive zsh hands off to Fish with `exec fish` in Rex. When Rex resumes a program, the handoff passes it to Fish's `__dotfiles_resume_program`. See [Rex program resume](rex/README.md#login-shell).
 - **Agent ↔ Browser**: `show-page` opens a page in terminal-browser beside the calling pane, reusing the tab's browser and keeping focus in Rex; Plannotator opens its review pages through it. Hunk stays the Review Surface for code. See the [terminal-browser guide](terminal-browser/README.md#show-page).
 - **Runtime Management**: Mise owns language runtimes; Mason owns editor tooling
 - **Keybinding Constraints**: Option/Alt is reserved for FlashSpace workspace management; terminal shortcuts use Cmd or Ctrl modifiers instead, and Ghostty keeps its native word-navigation shortcuts.
@@ -362,6 +362,10 @@ harness, and agents load a skill only when its description matches the task:
 
 Rex manages its `rex` skill and supported harness hooks separately. See
 [Rex setup](rex/README.md#setup) for installation and status commands.
+The Program Resume hook for Claude Code is registered by hand, as
+[Rex program resume](rex/README.md#register-the-agent-hook) describes; the
+installer only links its script.
+
 terminal-browser links its own `terminal-browser` skill on first run.
 Plannotator's installer writes its `/plannotator-*` skills, and `install.sh`
 adds its Claude Code plugin; see [what the install writes](plannotator/README.md#what-the-install-writes).
@@ -522,10 +526,16 @@ and XDG directories. It requires Neovim, Fish, Zsh, Homebrew, and Git. The real
 virtual-environment regression additionally uses `python3` and its `venv` module;
 when Python is absent, that check reports a skip while the other shell checks
 still run. Ghostty integration also reports a skip when its resources are absent.
+It also checks that the Zsh handoff passes a program Rex resumes to Fish with
+its arguments intact.
 `bash tests/nvim_performance_test.sh` checks benchmark configuration selection
 using a tiny fixture init and real Neovim.
 `nvim -l .agents/skills/improve-workflow/scripts/scan_test.lua` runs the
 friction scan against synthetic transcripts under a temporary HOME.
+`sh tests/agent_resume_test.sh` checks the Program Resume hook for Claude Code:
+report signing against the protocol examples, hook input parsing, the owner
+lookup over fake Linux and macOS process tables, and the choice between a
+report and a clear.
 
 ## Install Contract
 

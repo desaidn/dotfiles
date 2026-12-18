@@ -64,6 +64,8 @@ see [the Install Contract](AGENTS.md#install-contract) for its exact scope.
 | `docs/agents/development-workflow.md` | Harness-global instruction files                     | Shared agent workflow; see [AGENTS.md](AGENTS.md#shared-agent-instructions) |
 | `docs/agents/skills/<name>/`          | `~/.agents/skills/<name>`, `~/.claude/skills/<name>` | Shared global skills                                                        |
 | `nvim/`                               | `~/.config/nvim/`                                    | kickstart-based config using native `vim.pack`                              |
+| `rex/agent-resume.sh`                 | `~/.config/rex/agent-resume.sh`                      | Claude Code resume hook, registered by hand                                 |
+| `rex/init.lua`                        | `~/.config/rex/init.lua`                             | Rex program resume trust rules                                              |
 | `rex/macos.sh`                        | macOS `com.superlogical.rex` preferences             | Manually applied Rex appearance settings                                    |
 | `terminal-browser/settings.json`      | `~/.config/terminal-browser/settings.json`           | terminal-browser with usage and crash reports off                           |
 | `terminal-browser/show-page`          | `~/.local/bin/show-page`                             | Opens a page beside the calling pane; Plannotator's browser                 |

@@ -267,62 +267,87 @@ restore_direct() {
     fi
 }
 
+# Arguments: a directory, then the entries it may hold.
 directory_has_other_entries() {
-    local directory="$1" allowed="$2" entry
+    local directory="$1" entry allowed found
+    shift
 
     for entry in "$directory"/* "$directory"/.[!.]* "$directory"/..?*; do
         [[ -e "$entry" || -L "$entry" ]] || continue
-        [[ "$entry" == "$allowed" ]] || return 0
+        found=0
+        for allowed in "$@"; do
+            [[ "$entry" == "$allowed" ]] && found=1
+        done
+        (( found == 1 )) || return 0
     done
     return 1
 }
 
+# Restore a container from its backup, removing the managed links inside it.
+# Arguments: the link's source and target, the container, the backup, then
+# the repository source and HOME target of each other managed link that
+# shares the container.
 restore_container_backup() {
-    local source="$1" target="$2" container="$3" backup="$4"
-    local removed_owned=0
+    local container="$3" backup="$4"
+    local -a sources=("$1") targets=("$2") removed=(0)
+    local index
+    shift 4
+    while (( $# >= 2 )); do
+        sources+=("$REPO_ROOT/$1")
+        targets+=("$HOME/$2")
+        removed+=(0)
+        shift 2
+    done
 
     if [[ -e "$container" || -L "$container" ]]; then
         if [[ -L "$container" || ! -d "$container" ]]; then
             echo "  restore skipped:  $container is occupied"
             return
         fi
-        if [[ -e "$target" || -L "$target" ]] &&
-            ! symlink_points_to "$target" "$source"
-        then
-            mark_restore_blocked "$target contains unmanaged state"
-            return
-        fi
-        if directory_has_other_entries "$container" "$target"; then
+        for index in "${!targets[@]}"; do
+            if [[ -e "${targets[index]}" || -L "${targets[index]}" ]] &&
+                ! symlink_points_to "${targets[index]}" "${sources[index]}"
+            then
+                mark_restore_blocked "${targets[index]} contains unmanaged state"
+                return
+            fi
+        done
+        if directory_has_other_entries "$container" "${targets[@]}"; then
             mark_restore_blocked "$container contains user-owned entries"
             return
         fi
     fi
 
-    if symlink_points_to "$target" "$source"; then
-        rm "$target"
-        removed_owned=1
-    fi
+    for index in "${!targets[@]}"; do
+        if symlink_points_to "${targets[index]}" "${sources[index]}"; then
+            rm "${targets[index]}"
+            removed[index]=1
+        fi
+    done
     if [[ -d "$container" && ! -L "$container" ]] &&
         ! rmdir "$container" 2>/dev/null
     then
-        if (( removed_owned == 1 )); then
-            ln -s "$source" "$target"
-        fi
+        for index in "${!targets[@]}"; do
+            (( removed[index] == 0 )) || ln -s "${sources[index]}" "${targets[index]}"
+        done
         mark_restore_blocked "$container changed while restoration was prepared"
         return
     fi
 
     if move_backup "$backup" "$container"; then
-        (( removed_owned == 0 )) || echo "  removed:          $target"
+        for index in "${!targets[@]}"; do
+            (( removed[index] == 0 )) || echo "  removed:          ${targets[index]}"
+        done
         echo "  restored:         $container"
         return
     fi
 
-    if (( removed_owned == 1 )) &&
-        [[ ! -e "$container" && ! -L "$container" ]]
-    then
-        mkdir -p "$container"
-        ln -s "$source" "$target"
+    if [[ ! -e "$container" && ! -L "$container" ]]; then
+        for index in "${!targets[@]}"; do
+            (( removed[index] == 0 )) && continue
+            mkdir -p "$container"
+            ln -s "${sources[index]}" "${targets[index]}"
+        done
     fi
     mark_restore_blocked "$backup could not be restored to $container"
 }
@@ -371,8 +396,12 @@ restore_leaf_backup() {
     mark_restore_blocked "$backup could not be restored to $target"
 }
 
+# Arguments: the link's source, target, and container, relative to the
+# repository and HOME, then the source and target of each other managed link
+# that shares the container.
 restore_nested() {
     local source_rel="$1" target_rel="$2" container_rel="$3"
+    shift 3
     local source="$REPO_ROOT/$source_rel"
     local target="$HOME/$target_rel" container="$HOME/$container_rel"
     local leaf_backup="" container_backup=""
@@ -402,7 +431,7 @@ restore_nested() {
     fi
 
     if [[ -n "$container_backup" ]]; then
-        restore_container_backup "$source" "$target" "$container" "$container_backup"
+        restore_container_backup "$source" "$target" "$container" "$container_backup" "$@"
     elif [[ -n "$leaf_backup" ]]; then
         restore_leaf_backup "$source" "$target" "$container" "$leaf_backup"
     else
@@ -449,6 +478,10 @@ if (( RESTORE_BACKUPS == 1 )); then
     restore_direct fish .config/fish
     restore_direct ghostty .config/ghostty
     restore_nested hunk/config.toml .config/hunk/config.toml .config/hunk
+    restore_nested rex/init.lua .config/rex/init.lua .config/rex \
+        rex/agent-resume.sh .config/rex/agent-resume.sh
+    restore_nested rex/agent-resume.sh .config/rex/agent-resume.sh .config/rex \
+        rex/init.lua .config/rex/init.lua
     restore_direct lazygit .config/lazygit
     restore_nested \
         mise/conf.d/00-dotfiles.toml \
@@ -466,6 +499,8 @@ else
     remove_owned fish .config/fish
     remove_owned ghostty .config/ghostty
     remove_owned hunk/config.toml .config/hunk/config.toml .config/hunk
+    remove_owned rex/init.lua .config/rex/init.lua .config/rex
+    remove_owned rex/agent-resume.sh .config/rex/agent-resume.sh .config/rex
     remove_owned lazygit .config/lazygit
     remove_owned \
         mise/conf.d/00-dotfiles.toml \
@@ -497,6 +532,8 @@ shopt -s nullglob
 backups=(
     "$HOME"/.config/*.bak.*
     "$HOME"/.config/hunk/config.toml.bak.*
+    "$HOME"/.config/rex/init.lua.bak.*
+    "$HOME"/.config/rex/agent-resume.sh.bak.*
     "$HOME"/.config/mise/conf.d.bak.*
     "$HOME"/.config/mise/conf.d/00-dotfiles.toml.bak.*
     "$HOME"/.config/terminal-browser/settings.json.bak.*

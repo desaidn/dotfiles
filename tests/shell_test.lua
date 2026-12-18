@@ -275,8 +275,8 @@ MACHINE_EDITORS="$EDITOR:$VISUAL:$GIT_EDITOR"
 
   directory, home, prefix, env = fixture(root, 'handoff')
   write(home .. '/.local/share/dotfiles/local.zsh', '\nexport MACHINE_SETTING="preserved"\n', true)
-  executable(prefix .. '/bin/fish', '#!/bin/sh\nprintf "HANDOFF=%s EDITOR=%s\\n" "$MACHINE_SETTING" "$EDITOR"\n')
-  assert(contains(run({ zsh, '-d', '-i' }, env), 'HANDOFF=preserved EDITOR=nvim'))
+  executable(prefix .. '/bin/fish', '#!/bin/sh\nprintf "HANDOFF=%s EDITOR=%s ARGUMENTS=%s\\n" "$MACHINE_SETTING" "$EDITOR" "$#"\n')
+  assert(contains(run({ zsh, '-d', '-i' }, env), 'HANDOFF=preserved EDITOR=nvim ARGUMENTS=0'))
   assert(#startup_calls(env) == 0, 'Zsh initialized tools before handing off to Fish')
   assert(not uv.fs_stat(home .. '/.zcompdump'), 'Zsh initialized discarded completion state')
   print 'PASS Zsh handoff preserves machine exports and skips discarded activation'
@@ -299,6 +299,17 @@ MACHINE_EDITORS="$EDITOR:$VISUAL:$GIT_EDITOR"
   assert(contains(output, 'ZSH_FALLBACK='))
   equal(startup_calls(env), { 'mise activate zsh', 'mise completion zsh', 'atuin init zsh' })
   print 'PASS Fish-unavailable Zsh fallback retains interactive activation'
+
+  directory, home, prefix, env = fixture(root, 'resume')
+  -- Rex's zsh startup file leaves the program it resumes in rex_argv.
+  write(home .. '/.zshenv', [[
+typeset -ga rex_argv
+rex_argv=(printf '%s|' 'a b' "it's" 'back\slash' 'end\' $'two\nlines' '' '$HOME' '*')
+]])
+  local resume = repo .. '/fish/functions/__dotfiles_resume_program.fish'
+  executable(prefix .. '/bin/fish', '#!/bin/sh\nexec ' .. quote(fish) .. ' --no-config -C ' .. quote('source ' .. resume) .. ' "$@"\n')
+  equal(run({ zsh, '-d', '-i' }, env), "a b|it's|back\\slash|end\\|two\nlines||$HOME|*|")
+  print 'PASS Zsh hands the program Rex resumes to Fish with its arguments intact'
 
   local resources = vim.env.GHOSTTY_RESOURCES_DIR
   local integration = (resources or '/nonexistent') .. '/shell-integration/fish/vendor_conf.d/ghostty-shell-integration.fish'

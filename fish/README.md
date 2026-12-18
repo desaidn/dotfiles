@@ -22,3 +22,8 @@ fallback paths. Existing activation files stay user-owned; see the
 
 Interactive Fish loads Ghostty's available shell integration after a Zsh
 handoff, preserving the configured SSH environment and terminfo features.
+
+When Rex resumes a program in a new pane, the Zsh handoff passes it to
+[`__dotfiles_resume_program`](functions/__dotfiles_resume_program.fish), which
+runs it with full job control as Rex's own Fish startup does. See
+[Rex program resume](../rex/README.md#login-shell).

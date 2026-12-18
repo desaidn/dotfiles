@@ -22,6 +22,7 @@ constraints, and required validation.
 - `lua/custom/lib/neovim.lua` - One Neovim minimum-version rule shared by the installer, startup, and health check; accept newer releases and keep prerelease advice in health reporting
 - `lua/custom/lib/pack.lua` - Shared `vim.pack` helper, GitHub URL helper, and `PackChanged` build hooks
 - `lua/custom/lib/terminal_tool.lua` - Shared launcher for Neovim-owned terminal tools; use this for future flows that should run in a persistent Tool Tab while leaving host tmux navigation available when Neovim is running in the tmux fallback
+- `lua/custom/program_resume.lua` - Program Resume: takes the terminal token at startup, keeps one Resume Session per Neovim, and reports `nvim -S <Resume Session>` through OSC 7577; `rex/init.lua` trusts only its directory
 - `lua/custom/languages/` - Repository-owned language tooling, loaded explicitly by `init.lua`:
   - `init.lua` - deterministic language-tooling bootstrap
   - `config.lua` - explicit adapter selection, inventory collection, ownership validation, and activation
@@ -39,6 +40,7 @@ constraints, and required validation.
 - `tests/terminal_tool_spec.lua` - Headless regression harness for the terminal-tool declaration interface, Tool Tab persistence, Host Window return, editor shutdown, handoff, failure/race recovery, environment handling, and host tmux input routing
 - `tests/flatten_swap_spec.lua` - Two-Neovim regression proving that a live swap collision cannot abort a production Flatten handoff after Neovim installs the requested buffer
 - `tests/pack_spec.lua` - Headless checks for native package build hooks, including nvim-treesitter parser/query installation and updates
+- `tests/program_resume_spec.lua` - Headless checks for Program Resume report signing against the protocol examples, the Resume Session lifecycle, token removal, the symlinked-home path, and a Resume Session round trip
 - `tests/neovim_spec.lua` - Headless checks for Neovim version boundaries and consistent startup/health behavior
 - `tests/neo_tree_spec.lua` - Real-plugin regression harness for selected-node path copying across filesystem, buffers, and Git status, virtual-node handling, and refresh after a missed filesystem change
 - `tests/languages/` - Headless language-tooling regression harnesses for configuration, project context, JDTLS, linting, DAP, JavaScript/TypeScript, Python, Rust, and C/C++ behavior
@@ -91,6 +93,7 @@ Run the matching checks when their surface changes:
 - `nvim --clean --headless -l nvim/tests/diagnostics.lua` scans every Neovim Lua file, including tests, with this configuration's Neovim workspace settings, then checks repository-level Lua tests using `tests/.luarc.json`. It checks every diagnostic severity and requires the Mason-managed `lua-language-server`.
 - `nvim --clean --headless -l nvim/tests/neovim_spec.lua` for the shared Neovim minimum, prerelease handling, and startup/health consumers.
 - `nvim --clean --headless -l nvim/tests/pack_spec.lua` for native package build hooks.
+- `nvim --clean --headless -l nvim/tests/program_resume_spec.lua` for Program Resume reports and the Resume Session lifecycle.
 - `nvim --clean --headless -l nvim/tests/languages/treesitter_spec.lua` for parser attachment after asynchronous installation and buffer lifetime changes.
 - `nvim --clean --headless -l nvim/tests/neo_tree_spec.lua` for selected-node path copying and refresh after a missed filesystem change.
 - `nvim --clean --headless -l nvim/tests/terminal_tool_spec.lua` for terminal-tool lifecycle, handoff, and host input routing.

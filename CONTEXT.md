@@ -16,6 +16,10 @@ _Avoid_: Main buffer, previous tab, calling tool
 A dedicated Development Surface workspace owned by one terminal-tool instance. Invoking a tool selects the existing instance for the Host Window's context; singleton tools have one instance. The workspace exists until that instance's process exits.
 _Avoid_: Terminal float, tool window, Terminal Tool Surface
 
+**Resume Session**:
+The Neovim session file kept only so the terminal can restart that Neovim after the terminal restarts. Each Neovim has one; quitting Neovim removes it.
+_Avoid_: Session file, saved session, Session.vim
+
 **Language Tooling**:
 The language-centered part of the Development Surface contract: source-language capabilities that require coordination across supporting tools are declared as one coherent capability.
 _Avoid_: Tool config, plugin-specific language setup

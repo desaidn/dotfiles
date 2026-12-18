@@ -154,6 +154,7 @@ preflight_workflow_links() {
     local managed_targets=(
         .config/fish .config/ghostty
         .config/hunk/config.toml .config/lazygit .config/mise/conf.d/00-dotfiles.toml
+        .config/rex/init.lua .config/rex/agent-resume.sh
         .config/nvim .config/terminal-browser/settings.json .config/tmux .zshrc
         .local/bin/show-page
         .local/share/dotfiles/local.fish .local/share/dotfiles/local.zsh
@@ -912,6 +913,8 @@ preflight_links() {
         Brewfile
         docs/agents/development-workflow.md
         hunk/config.toml
+        rex/agent-resume.sh
+        rex/init.lua
         mise/conf.d/00-dotfiles.toml
         nvim/lua/custom/lib/neovim.lua
         terminal-browser/show-page
@@ -939,6 +942,8 @@ preflight_links() {
         preflight_link_location "$source" ".config/$source"
     done
     preflight_link_location hunk/config.toml .config/hunk/config.toml .config/hunk
+    preflight_link_location rex/init.lua .config/rex/init.lua .config/rex
+    preflight_link_location rex/agent-resume.sh .config/rex/agent-resume.sh .config/rex
     preflight_link_location terminal-browser/settings.json \
         .config/terminal-browser/settings.json .config/terminal-browser
     preflight_link_location terminal-browser/show-page .local/bin/show-page
@@ -1009,6 +1014,8 @@ link_configs() (
         echo "  skipped:        $HOME/.config/ghostty (macOS-only)"
     fi
     link_nested hunk/config.toml .config/hunk/config.toml .config/hunk
+    link_nested rex/init.lua .config/rex/init.lua .config/rex
+    link_nested rex/agent-resume.sh .config/rex/agent-resume.sh .config/rex
     link lazygit     .config/lazygit
     if (( SKIP_MISE_RUNTIMES == 0 )); then
         link_nested \
