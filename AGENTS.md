@@ -366,9 +366,9 @@ harness, and agents load a skill only when its description matches the task:
 
 Rex manages its `rex` skill and supported harness hooks separately. See
 [Rex setup](rex/README.md#setup) for installation and status commands.
-The Program Resume hook for Claude Code is registered by hand, as
-[Rex program resume](rex/README.md#register-the-agent-hook) describes; the
-installer only links its script.
+`install.sh` registers the Program Resume hook for Claude Code in
+`~/.claude/settings.json`, as [Claude Code hook](rex/README.md#claude-code-hook)
+describes.
 
 terminal-browser links its own `terminal-browser` skill on first run.
 Plannotator's installer writes its `/plannotator-*` skills, and `install.sh`
@@ -628,10 +628,16 @@ report and a clear.
 - Do not provision a workflow executable, private Python environment, harness
   plugin, hooks, or new review-state storage. The shared document and the global
   skills under `docs/agents/skills/` are the only maintained workflow policy;
-  native harness loaders supply their contents. The one exception is
-  Plannotator: its own installer writes its skills and agent hooks, and
-  `install.sh` adds its Claude Code plugin. Plannotator owns and updates those
-  files, and they hold no workflow policy.
+  native harness loaders supply their contents. There are two exceptions, and
+  neither holds workflow policy. Plannotator's own installer writes its skills
+  and agent hooks, and `install.sh` adds its Claude Code plugin; Plannotator
+  owns and updates those files. `install.sh` also registers the Program Resume
+  hook for Claude Code, as the next item describes.
+- Register `rex/agent-resume.sh` for Claude Code's `SessionStart` and `Stop`
+  events in `~/.claude/settings.json`, each only when no entry already runs
+  its command. Keep the rest of the file and its key order, leave a symlinked
+  settings file alone, and stop before changing any link when the file is not
+  a JSON object. `jq` from the Brewfile edits it.
 - Run `tests/install_test.sh` after installer, Brewfile, Mise manifest, or
   per-machine activation-template changes. It needs Neovim to execute the shared
   compatibility helper against simulated versions.
@@ -642,6 +648,10 @@ report and a clear.
 
 - With no arguments, remove only path-equivalent symlinks owned by this
   repository. Do not follow a symlink restored at a managed parent directory.
+- In both modes, remove the Program Resume hook entries that `install.sh`
+  added to `~/.claude/settings.json`, matched by their exact command, and any
+  hook group, event, or `hooks` object left empty. Leave a symlinked settings
+  file alone, and report the entries as left in place when `jq` is missing.
 - With `--restore`, restore only the newest numeric backup when its scope is
   unambiguous and the destination has no unmanaged state.
 - If nested file and directory backups compete, or a directory backup cannot

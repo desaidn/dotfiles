@@ -6,6 +6,11 @@ usage() {
     printf '       %s --help\n' "${0##*/}"
 }
 
+# The Program Resume hook command that install.sh adds to Claude Code's
+# settings. Keep this text identical to install.sh.
+# shellcheck disable=SC2016
+CLAUDE_RESUME_HOOK_COMMAND='/bin/sh -c '\''/bin/sh "$HOME/.config/rex/agent-resume.sh" 2>/dev/null || true'\'''
+
 RESTORE_BACKUPS=0
 case "$#" in
     0)
@@ -396,6 +401,44 @@ restore_leaf_backup() {
     mark_restore_blocked "$backup could not be restored to $target"
 }
 
+# Remove the Program Resume hook entries that install.sh added to Claude
+# Code's settings, matched by their exact command. A hook group or event that
+# the removal leaves empty goes too, and so does an emptied hooks object. A
+# symlinked settings file belongs to another configuration and is left alone.
+remove_claude_resume_hook() {
+    local settings="$HOME/.claude/settings.json" staged
+    # shellcheck disable=SC2016 # jq variables, not shell expansions.
+    local ours='.command == $command'
+    [[ -f "$settings" && ! -L "$settings" ]] || return 0
+    command -v jq >/dev/null 2>&1 || {
+        if grep -Fq -- 'agent-resume.sh' "$settings"; then
+            echo "  left in place:    Program Resume hook in $settings (jq is not installed)"
+        fi
+        return 0
+    }
+    jq -e --arg command "$CLAUDE_RESUME_HOOK_COMMAND" \
+        "any(.hooks[]?[]?.hooks[]?; $ours)" "$settings" >/dev/null 2>&1 || return 0
+
+    staged="$(mktemp "${settings%/*}/.settings.json.XXXXXX")"
+    if ! jq --arg command "$CLAUDE_RESUME_HOOK_COMMAND" "
+        reduce (\"SessionStart\", \"Stop\") as \$event (.;
+            if any(.hooks[\$event][]?.hooks[]?; $ours) then
+                .hooks[\$event] |= map(
+                    if any(.hooks[]?; $ours) then
+                        (.hooks |= map(select(($ours) | not))) | select(.hooks != [])
+                    else . end)
+                | if .hooks[\$event] == [] then del(.hooks[\$event]) else . end
+            else . end)
+        | if .hooks == {} then del(.hooks) else . end" "$settings" >"$staged"
+    then
+        unlink "$staged"
+        echo "  left in place:    Program Resume hook in $settings (could not edit it)"
+        return 0
+    fi
+    mv -f "$staged" "$settings"
+    echo "  removed:          Program Resume hook from $settings"
+}
+
 # Arguments: the link's source, target, and container, relative to the
 # repository and HOME, then the source and target of each other managed link
 # that shares the container.
@@ -526,6 +569,7 @@ for skill_container in "${SKILL_CONTAINERS[@]}"; do
             "$WORKFLOW_HOME/$skill_container"
     done
 done
+remove_claude_resume_hook
 
 echo
 echo "Backups (if any) remain at:"

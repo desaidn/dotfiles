@@ -49,6 +49,19 @@ assert_symlink() {
     assert_eq "$expected" "$(readlink "$target")" "unexpected symlink target for $target"
 }
 
+# The Program Resume hook command that install.sh registers for Claude Code.
+# shellcheck disable=SC2016
+CLAUDE_RESUME_HOOK_COMMAND='/bin/sh -c '\''/bin/sh "$HOME/.config/rex/agent-resume.sh" 2>/dev/null || true'\'''
+
+# Print how many SessionStart and Stop entries in the fixture's Claude Code
+# settings run the Program Resume hook, separated by a space.
+claude_resume_hook_counts() {
+    jq -r --arg command "$CLAUDE_RESUME_HOOK_COMMAND" '
+        [("SessionStart", "Stop") as $event
+            | [.hooks[$event][]?.hooks[]? | select(.command == $command)] | length]
+        | map(tostring) | join(" ")' "$FIXTURE_HOME/.claude/settings.json"
+}
+
 log_count() {
     local line="$1" log_file="$2" count
     count="$(grep -Fxc "$line" "$log_file" 2>/dev/null || true)"
@@ -513,6 +526,7 @@ install_formula_commands() {
     chmod +x "$DOTFILES_TEST_FAKE_BIN/mise"
     cp "$DOTFILES_TEST_GENERIC_TEMPLATE" "$DOTFILES_TEST_FAKE_BIN/uv"
     chmod +x "$DOTFILES_TEST_FAKE_BIN/uv"
+    ln -sf "$DOTFILES_TEST_REAL_JQ" "$DOTFILES_TEST_FAKE_BIN/jq"
 }
 
 cask_name() {
@@ -690,6 +704,7 @@ new_fixture() {
     FIXTURE_CODEX_DIRECTORY="$FIXTURE_HOME/.codex"
     FIXTURE_PI_DIRECTORY="$FIXTURE_HOME/.pi/agent"
     FIXTURE_REAL_NVIM="$(command -v nvim)"
+    FIXTURE_REAL_JQ="$(command -v jq)"
     FIXTURE_REAL_CC="$(command -v cc)"
     if [[ -n "$package_manager" ]]; then
         FIXTURE_PACKAGE_MANAGER="$package_manager"
@@ -751,6 +766,7 @@ run_installer() {
             DOTFILES_TEST_OS="$FIXTURE_OS" \
             DOTFILES_TEST_REPO_ROOT="$FIXTURE_INSTALL_REPO_ROOT" \
             DOTFILES_TEST_REAL_NVIM="$FIXTURE_REAL_NVIM" \
+            DOTFILES_TEST_REAL_JQ="$FIXTURE_REAL_JQ" \
             DOTFILES_TEST_RUNTIME_TEMPLATE="$FIXTURE_RUNTIME_TEMPLATE" \
             DOTFILES_TEST_STATE="$FIXTURE_STATE" \
             "$FIXTURE_INSTALL_REPO_ROOT/install.sh" "$@"
@@ -833,6 +849,8 @@ assert_non_mise_links() {
         "$REPO_ROOT/terminal-browser/show-page"
     assert_exists "$FIXTURE_HOME/.local/share/dotfiles/local.fish"
     assert_exists "$FIXTURE_HOME/.local/share/dotfiles/local.zsh"
+    assert_eq "1 1" "$(claude_resume_hook_counts)" \
+        "the Program Resume hook should be registered once for each event"
 }
 
 assert_common_links() {
@@ -866,6 +884,7 @@ assert_common_links_removed() {
     assert_not_exists "$FIXTURE_HOME/.config/tmux"
     assert_not_exists "$FIXTURE_HOME/.zshrc"
     assert_not_exists "$FIXTURE_HOME/.local/bin/show-page"
+    assert_eq "0 0" "$(claude_resume_hook_counts)" "uninstall left the Program Resume hook registered"
 }
 
 test_macos_fresh_and_second_run() {
@@ -2451,6 +2470,85 @@ test_workflow_restore_uses_only_latest_unambiguous_backups() {
     pass "workflow uninstallation restores only the newest safe leaf backup"
 }
 
+test_claude_resume_hook_keeps_claude_settings() {
+    local settings original registered
+    new_fixture claude-settings Darwin
+    settings="$FIXTURE_HOME/.claude/settings.json"
+    original="$FIXTURE_ROOT/settings.original.json"
+    registered="$FIXTURE_ROOT/settings.registered.json"
+    mkdir -p "$FIXTURE_HOME/.claude"
+    cat >"$settings" <<'JSON'
+{
+  "model": "opus",
+  "hooks": {
+    "SessionStart": [
+      { "hooks": [{ "type": "command", "command": "rex __internal session-start", "timeout": 5 }] }
+    ],
+    "Stop": [{ "matcher": "", "hooks": [{ "type": "command", "command": "notify-done" }] }]
+  },
+  "statusLine": { "type": "command", "command": "status ✓" }
+}
+JSON
+    jq -S . "$settings" >"$original"
+
+    run_installer
+    assert_eq "1 1" "$(claude_resume_hook_counts)" "the hook should be added to each event once"
+    assert_eq '["model","hooks","statusLine"]' "$(jq -c keys_unsorted "$settings")" \
+        "registering the hook reordered the settings"
+    assert_eq "$(jq -c '.hooks.SessionStart[0], .hooks.Stop[0]' "$original")" \
+        "$(jq -S -c '.hooks.SessionStart[0], .hooks.Stop[0]' "$settings")" \
+        "registering the hook changed existing hook entries"
+    cp "$settings" "$registered"
+    run_installer
+    cmp -s "$settings" "$registered" || fail "a second install changed the Claude Code settings"
+
+    run_uninstaller 0
+    assert_eq "$(cat "$original")" "$(jq -S . "$settings")" \
+        "uninstall did not return the Claude Code settings to their original content"
+    grep -Fq "removed:          Program Resume hook from $settings" "$FIXTURE_ROOT/uninstall.out" ||
+        fail "uninstall did not report removing the hook"
+
+    # A hook added by hand inside Rex's SessionStart entry counts as registered.
+    jq --arg command "$CLAUDE_RESUME_HOOK_COMMAND" \
+        '.hooks.SessionStart[0].hooks += [{type: "command", command: $command, timeout: 5}]' \
+        "$original" >"$settings"
+    run_installer
+    assert_eq "1 1" "$(claude_resume_hook_counts)" "a hand-registered hook was added again"
+    assert_eq 1 "$(jq '.hooks.SessionStart | length' "$settings")" \
+        "a hand-registered hook got a second SessionStart entry"
+    run_uninstaller 0
+    assert_eq "$(cat "$original")" "$(jq -S . "$settings")" \
+        "uninstall did not remove a hand-registered hook from Rex's entry"
+
+    new_fixture claude-settings-symlink Darwin
+    settings="$FIXTURE_HOME/.claude/settings.json"
+    mkdir -p "$FIXTURE_HOME/.claude" "$FIXTURE_HOME/other"
+    printf '{"model": "opus"}\n' >"$FIXTURE_HOME/other/settings.json"
+    ln -s "$FIXTURE_HOME/other/settings.json" "$settings"
+    run_installer
+    assert_symlink "$settings" "$FIXTURE_HOME/other/settings.json"
+    assert_eq '{"model": "opus"}' "$(cat "$FIXTURE_HOME/other/settings.json")" \
+        "the installer edited a symlinked settings file"
+    grep -Fq "skipped:        $settings is a symlink" "$FIXTURE_OUTPUT" ||
+        fail "the installer did not report skipping a symlinked settings file"
+
+    # On Linux jq arrives with the Brewfile, so only the link phase can check.
+    new_fixture claude-settings-invalid Linux
+    settings="$FIXTURE_HOME/.claude/settings.json"
+    mkdir -p "$FIXTURE_HOME/.claude"
+    printf 'not json\n' >"$settings"
+    run_installer failure
+    grep -Fq "'$settings' is not a JSON object" "$FIXTURE_OUTPUT" ||
+        fail "the installer did not explain the invalid settings file"
+    assert_eq 'not json' "$(cat "$settings")" "the installer changed invalid settings"
+    assert_not_exists "$FIXTURE_HOME/.config/fish"
+
+    assert_eq "$(grep -x 'CLAUDE_RESUME_HOOK_COMMAND=.*' "$REPO_ROOT/install.sh")" \
+        "$(grep -x 'CLAUDE_RESUME_HOOK_COMMAND=.*' "$REPO_ROOT/uninstall.sh")" \
+        "install.sh and uninstall.sh name different hook commands"
+    pass "the Claude Code Program Resume hook is added once, keeps other settings, and uninstalls cleanly"
+}
+
 test_dependency_manifests_match_the_install_contract() {
     local expected_line
     local brew_lines mise_lines
@@ -2472,6 +2570,7 @@ test_dependency_manifests_match_the_install_contract() {
         'brew "cmake"'
         'brew "ninja"'
         'brew "uv"'
+        'brew "jq"'
         'brew "xclip" if OS.linux?'
         'brew "wl-clipboard" if OS.linux?'
     )
@@ -2552,5 +2651,6 @@ test_uninstall_blocks_unsafe_or_ambiguous_restores
 test_equivalent_relative_links_are_idempotent
 test_link_preflight_prevents_partial_configuration
 test_checkout_overlap_is_rejected_before_provisioning
+test_claude_resume_hook_keeps_claude_settings
 test_dependency_manifests_match_the_install_contract
 printf 'All install integration tests passed.\n'

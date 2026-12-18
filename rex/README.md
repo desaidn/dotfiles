@@ -103,37 +103,36 @@ which turns on full job control for it as Rex's own fish startup does. Rex
 then sees the program in the foreground, which is how it finds lazygit and
 btop again after the next restart.
 
-### Register the agent hook
+### Claude Code hook
 
-The installer doesn't change harness settings, so register the hook once per
-machine, after `rex skill setup`. In `~/.claude/settings.json`, add this entry
-to the `hooks` list of the `SessionStart` entry that runs
-`rex __internal session-start`:
+`install.sh` registers [`agent-resume.sh`](agent-resume.sh) in
+`~/.claude/settings.json` for two Claude Code events, `SessionStart` and
+`Stop`, unless an entry for an event already runs it. Each entry runs this
+command:
+
+```sh
+/bin/sh -c '/bin/sh "$HOME/.config/rex/agent-resume.sh" 2>/dev/null || true'
+```
+
+The installer keeps the rest of the file and its key order. It stops before
+changing any link if the file isn't a JSON object, and it leaves a symlinked
+settings file alone. To use the hook with a symlinked file, add this entry to
+both events' lists in the file it points to:
 
 ```json
 {
-  "type": "command",
-  "command": "/bin/sh -c '/bin/sh \"$HOME/.config/rex/agent-resume.sh\" 2>/dev/null || true'",
-  "timeout": 5
+  "hooks": [
+    {
+      "type": "command",
+      "command": "/bin/sh -c '/bin/sh \"$HOME/.config/rex/agent-resume.sh\" 2>/dev/null || true'",
+      "timeout": 5
+    }
+  ]
 }
 ```
 
-Then add a `Stop` entry to `hooks` that runs the same command, so the session
-is reported once its transcript exists:
-
-```json
-"Stop": [
-  {
-    "hooks": [
-      {
-        "type": "command",
-        "command": "/bin/sh -c '/bin/sh \"$HOME/.config/rex/agent-resume.sh\" 2>/dev/null || true'",
-        "timeout": 5
-      }
-    ]
-  }
-]
-```
+`uninstall.sh` removes the entries that run exactly this command, along with
+any hook group, event, or `hooks` object that the removal leaves empty.
 
 ### Check what resumes
 

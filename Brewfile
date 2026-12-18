@@ -14,6 +14,7 @@ brew "tree-sitter-cli"
 brew "cmake"
 brew "ninja"
 brew "uv"
+brew "jq"
 brew "xclip" if OS.linux?
 brew "wl-clipboard" if OS.linux?
 

@@ -8,6 +8,11 @@ MISE_MANIFEST="$MISE_BOOTSTRAP_CONFIG_DIR/conf.d/00-dotfiles.toml"
 HOMEBREW_INSTALL_URL="https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh"
 # Plannotator's recommended installer, which installs its latest release.
 PLANNOTATOR_INSTALL_URL="https://plannotator.ai/install.sh"
+# The Program Resume hook for Claude Code; see rex/README.md#claude-code-hook.
+# uninstall.sh finds the entries to remove by this exact text. Claude Code
+# expands $HOME when it runs the hook.
+# shellcheck disable=SC2016
+CLAUDE_RESUME_HOOK_COMMAND='/bin/sh -c '\''/bin/sh "$HOME/.config/rex/agent-resume.sh" 2>/dev/null || true'\'''
 BREW_BIN=""
 GHOSTTY_BIN=""
 LINUX_PACKAGE_MANAGER=""
@@ -609,6 +614,65 @@ install_plannotator_claude_plugin() {
     echo "Restart Claude Code to load the Plannotator plugin."
 }
 
+# Claude Code's user settings file, where the Program Resume hook is
+# registered. The other Claude Code paths this installer manages also live
+# under ~/.claude.
+claude_settings_path() {
+    printf '%s/.claude/settings.json' "$HOME"
+}
+
+# Reject a Claude Code settings file that register_claude_resume_hook cannot
+# edit: anything but a JSON object. jq comes from the Brewfile, so on a first
+# install this check takes effect only in the link phase's recheck, which
+# still runs before any link changes.
+preflight_claude_settings() {
+    local settings
+    settings="$(claude_settings_path)"
+    [[ -L "$settings" || ! -e "$settings" ]] && return 0
+    [[ -f "$settings" ]] || die "'$settings' is not a regular file"
+    command -v jq >/dev/null 2>&1 || return 0
+    jq -e 'type == "object"' "$settings" >/dev/null 2>&1 ||
+        die "'$settings' is not a JSON object; fix it or move it aside, then rerun the installer"
+}
+
+# Add the Program Resume hook to Claude Code's SessionStart and Stop events,
+# each unless an entry already runs it. The rest of the file and its key order
+# stay as they were. A symlinked settings file belongs to another
+# configuration and is left alone. The edited file is written in full beside
+# the original, then moved over it, so it ends up readable only by the user.
+register_claude_resume_hook() {
+    local settings directory staged
+    # shellcheck disable=SC2016 # jq variables, not shell expansions.
+    local missing='(any(.hooks[$event][]?.hooks[]?; .command == $command) | not)'
+    settings="$(claude_settings_path)"
+    directory="${settings%/*}"
+    if [[ -L "$settings" ]]; then
+        echo "  skipped:        $settings is a symlink; add the Program Resume hook by hand (rex/README.md#claude-code-hook)"
+        return 0
+    fi
+    if [[ -e "$settings" ]] &&
+        ! jq -e --arg command "$CLAUDE_RESUME_HOOK_COMMAND" \
+            "any((\"SessionStart\", \"Stop\") as \$event | $missing; .)" "$settings" >/dev/null
+    then
+        return 0
+    fi
+
+    mkdir -p "$directory"
+    staged="$(mktemp "$directory/.settings.json.XXXXXX")"
+    if ! { if [[ -e "$settings" ]]; then cat "$settings"; else printf '{}\n'; fi; } |
+        jq --arg command "$CLAUDE_RESUME_HOOK_COMMAND" "
+            reduce (\"SessionStart\", \"Stop\") as \$event (.;
+                if $missing then
+                    .hooks[\$event] += [{hooks: [{type: \"command\", command: \$command, timeout: 5}]}]
+                else . end)" >"$staged"
+    then
+        unlink "$staged"
+        die "could not add the Program Resume hook to '$settings'"
+    fi
+    mv -f "$staged" "$settings"
+    echo "  registered:     Program Resume hook in $settings"
+}
+
 numeric_prefix() {
     local value="$1"
     value="${value%%[!0-9]*}"
@@ -661,7 +725,7 @@ validate_brew_dependencies() {
 
     for command_name in \
         git fish zsh nvim tmux lazygit hunk mise atuin btop gh rg \
-        tree-sitter cmake ctest ninja uv
+        tree-sitter cmake ctest ninja uv jq
     do
         command -v "$command_name" >/dev/null 2>&1 || missing+=("$command_name")
     done
@@ -974,6 +1038,7 @@ preflight_links() {
     done
 
     preflight_workflow_links
+    preflight_claude_settings
 }
 
 initialize_template() (
@@ -1043,6 +1108,7 @@ link_configs() (
             link "$source" "$HOME/$container/${source##*/}"
         done
     done
+    register_claude_resume_hook
 
     mkdir -p "$LOCAL_DIR"
     for template in local.fish local.zsh; do
