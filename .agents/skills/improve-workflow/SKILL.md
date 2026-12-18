@@ -133,10 +133,9 @@ TZ=America/New_York nvim -l .agents/skills/improve-workflow/scripts/scan.lua \
   an edited resend, counts once, and the output gives the number collapsed
   this way. A request rewritten in new words still counts twice. Shell
   input typed with `!` and harness notices that start with a tag are not
-  messages, and a Herdr message from another agent, which starts with
-  `<hc from=`, counts as sent by an agent. To check a Claude Code count by
-  hand, list the prompts and queued prompts with the command below. Then
-  add text typed after a skill's slash command, and answers to the agent's
+  messages. To check a Claude Code count by hand, list the prompts and
+  queued prompts with the command below. Then add text typed after a skill's
+  slash command, and answers to the agent's
   question tool, which arrive as tool results starting "User has answered",
   "Your questions have been answered", or "The user answered". The raw list
   still includes resends and messages sent by agents, and in a continuation
@@ -358,7 +357,7 @@ script reports:
   every launch is flagged for `hunk-review` until the agent reads it again.
   Count those as one lapse per compaction, not one per launch; the script
   gives that number as the stretches between compactions that hold a flagged
-  launch. A launch is a command that opens a Rex, Herdr, or tmux tab running
+  launch. A launch is a command that opens a Rex or tmux tab running
   Hunk, or sends Hunk's command into an existing tab. The script joins lines
   continued with a trailing backslash and fills in variables set in the same
   call, so the `development-review` templates count.

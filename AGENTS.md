@@ -59,7 +59,6 @@ and primary-source evidence.
 | `fish`                  | Primary shell; version 3.2 or newer                                                                                                                                      |
 | `zsh`                   | Secondary/login-shell handoff                                                                                                                                            |
 | `neovim`                | `nvim`; version 0.12.5 or newer                                                                                                                                          |
-| `herdr`                 | Herdr TUI, the shelved alternative workspace manager                                                                                                                     |
 | `tmux`                  | Fallback multiplexer; version 3.5 or newer for `extended-keys-format`                                                                                                    |
 | `lazygit`               | Git Transaction Surface; version 0.64.0 or newer for `git.diffRenderers`                                                                                                 |
 | `hunk`                  | Diffing Solution and stacked working-tree and staged Review Surface; version 0.18.1 or newer for efficient concurrent watch sessions (0.12 introduced LazyGit rendering) |
@@ -75,14 +74,11 @@ and primary-source evidence.
 | `xclip`, `wl-clipboard` | Linux X11 and Wayland clipboard providers                                                                                                                                |
 
 On macOS, the setup also uses the `ghostty`, `font-jetbrains-mono`,
-`herdr-app`, `raycast`, and `flashspace` casks. They are macOS-only; the
-installer provisions casks separately from the Brewfile to preserve compatible
-manual installations. Ghostty 1.3.0 and Herdr app 0.1.16 are the validated
-configuration baselines the installer enforces; newer versions are accepted.
-Herdr app's cask requires Apple Silicon; the app owns installation and updates
-of its Herdr core dependency, and the existing `herdr` Homebrew formula
-remains the independent TUI. Ghostty and Herdr app configuration is skipped on
-Linux.
+`raycast`, and `flashspace` casks. They are macOS-only; the installer
+provisions casks separately from the Brewfile to preserve compatible manual
+installations. Ghostty 1.3.0 is the validated configuration baseline the
+installer enforces; newer versions are accepted. Ghostty configuration is
+skipped on Linux.
 
 On both macOS and Linux, the installer provisions the `terminal-browser` cask
 the same way, keeping a `terminal-browser` command already on PATH. Agents use
@@ -175,13 +171,6 @@ existing runtime. The following exceptions serve specific tools or tests:
   `Brewfile`, JSON/TOML/YAML configuration, and browser-rendered HTML/JavaScript
   reports. Homebrew owns its Ruby runtime; the repository does not add a separate
   Ruby installation.
-- Herdr app mods use the app's native JavaScript API. The keyboard guide's
-  focused JavaScript test fixture uses the existing Mise-owned Node runtime
-  with app API doubles; a shell script owns test orchestration.
-  Its opt-in native Rust fixture exercises Herdr's real terminal view and
-  keyboard routing in GPUI's isolated test platform. Mise owns Rust; the
-  prepared upstream build supplies test-only Zig 0.16 and cached dependencies.
-  The native runner installs nothing and never connects to the user's core.
 - The installer embeds C/C++ probes to check real compilation and standard-library
   linking. The uninstaller's embedded C helper calls the platform's exclusive
   rename operation for safe restoration. Both use the platform toolchain.
@@ -248,12 +237,10 @@ Python the repository's automation language.
 
 ## Workflow constraints
 
-[Rex](rex/README.md) and [Herdr app](herdr-app/README.md) both host the
-development workflow. The macOS installer provisions Herdr app. Install Rex
-separately. Start the chosen workspace manager directly. The
-[shared workflow selects the calling workspace](docs/agents/development-workflow.md#select-the-terminal-workspace)
+[Rex](rex/README.md) hosts the development workflow. Install Rex separately.
+The [shared workflow selects the calling workspace](docs/agents/development-workflow.md#select-the-terminal-workspace)
 for editor tabs, Hunk reviews, and agent panes, including when the task uses
-[Herdr TUI](herdr/README.md) or [tmux](tmux/README.md).
+[tmux](tmux/README.md).
 
 ### Git Operations
 
@@ -306,12 +293,11 @@ workflow's rules here or in other repo docs; link to it.
 
 ### File Organization
 
-- Each configured application maintains its own subdirectory under the repo root, mirroring the XDG layout under `~/.config/`; Herdr and Hunk link only `config.toml` so mutable state stays untracked. Herdr app links only its personal files, keeping generated files and runtime state local.
+- Each configured application maintains its own subdirectory under the repo root, mirroring the XDG layout under `~/.config/`; Hunk links only `config.toml` so mutable state stays untracked.
 - The always-loaded portable agent rules live in `docs/agents/development-workflow.md`; harness-global instruction paths link directly to it. Procedures that are needed only at certain steps belong in global skills. Keep dotfiles-specific constraints here.
-- Global skills live in `docs/agents/skills/<name>/SKILL.md` using the Agent Skills format and are linked into `~/.agents/skills/` (Codex and pi) and `~/.claude/skills/` (Claude Code). Keep each skill harness-neutral, with harness differences as short notes inside it. Point to installed upstream guides such as `hc --skill` instead of copying them. Repository-scoped skills stay in `.agents/skills/`; do not put a global skill there, because Codex would list it twice inside this checkout.
-- Follow tool-specific guidance where present: [Herdr](herdr/AGENTS.md),
-  [Herdr app](herdr-app/AGENTS.md),
-  [Neovim](nvim/AGENTS.md), and [tmux](tmux/AGENTS.md).
+- Global skills live in `docs/agents/skills/<name>/SKILL.md` using the Agent Skills format and are linked into `~/.agents/skills/` (Codex and pi) and `~/.claude/skills/` (Claude Code). Keep each skill harness-neutral, with harness differences as short notes inside it. Point to installed upstream guides such as `rex skill show` instead of copying them. Repository-scoped skills stay in `.agents/skills/`; do not put a global skill there, because Codex would list it twice inside this checkout.
+- Follow tool-specific guidance where present: [Neovim](nvim/AGENTS.md) and
+  [tmux](tmux/AGENTS.md).
 - Long-lived architecture review reports that the user chooses to retain live under `docs/`; generated reports should not remain at the repository root
 - Configurations are environment-specific and not intended for multi-user scenarios
 - Keep documentation ownership explicit: the root README is the minimal human
@@ -330,10 +316,10 @@ workflow's rules here or in other repo docs; link to it.
 - **Shell ↔ Editor**: Fish and zsh own the global editor contract (`EDITOR`, `VISUAL`, and `GIT_EDITOR` all point to `nvim`)
 - **Terminal tool ↔ Editor**: flatten.nvim handles editor handoff from nested `nvim` calls back into the host Neovim; the shared terminal-tool module owns the opaque source marker and post-handoff policy while preserving the shell-owned `EDITOR` contract
 - **Neovim ↔ Terminal tools**: Neovim-owned terminal tools use `nvim/lua/custom/lib/terminal_tool.lua`: one persistent Tool Tab per selected tool instance, singleton by default and keyed by canonical Git checkout root for Hunk, with flatten.nvim for Editor Handoff and host tmux prefix and pane navigation kept upstream when using the fallback
-- **Shell ↔ Workspace manager**: Interactive zsh hands off to Fish with `exec fish` in both Rex and Herdr app.
+- **Shell ↔ Workspace manager**: Interactive zsh hands off to Fish with `exec fish` in Rex.
 - **Agent ↔ Browser**: `show-page` opens a page in terminal-browser beside the calling pane, reusing the tab's browser and keeping focus in Rex; Plannotator opens its review pages through it. Hunk stays the Review Surface for code. See the [terminal-browser guide](terminal-browser/README.md#show-page).
 - **Runtime Management**: Mise owns language runtimes; Mason owns editor tooling
-- **Keybinding Constraints**: Option/Alt is reserved for FlashSpace workspace management; terminal shortcuts use Cmd or Ctrl modifiers instead, and Ghostty keeps its native word-navigation shortcuts. Herdr app uses `Ctrl-b` as its single command entry point; terminal clipboard and text-editing shortcuts remain native. See the [Herdr app key guide](herdr-app/README.md#keys).
+- **Keybinding Constraints**: Option/Alt is reserved for FlashSpace workspace management; terminal shortcuts use Cmd or Ctrl modifiers instead, and Ghostty keeps its native word-navigation shortcuts.
 
 Keep the macOS-first setup Linux-compatible where practical. Update the
 [dependency inventory](#dependency-ownership) when ownership or
@@ -371,7 +357,6 @@ harness, and agents load a skill only when its description matches the task:
 | [`browser-pages`](docs/agents/skills/browser-pages/SKILL.md)           | Pages shown beside the conversation: when a page helps, opening one with `show-page`, asking for comments in Plannotator, driving a page with terminal-browser, and closing what the agent opened               |
 | [`coding`](docs/agents/skills/coding/SKILL.md)                         | Code and its comments: reading dependency documentation first, raising tradeoffs, functional layered design, errors as data, the codebase ontology, reuse, comment conventions, and durable links               |
 | [`development-review`](docs/agents/skills/development-review/SKILL.md) | Review, findings, adversarial review on request, approval, landing, and optional delivery as a code review submission or GitHub pull request, with one procedure on every machine                               |
-| [`herdr-app`](docs/agents/skills/herdr-app/SKILL.md)                   | Driving Herdr app and `hc`: finding the agent's machine and tab, showing a tab when asked, starting and messaging agents, and harness-specific pitfalls                                                         |
 | [`parallel-worktrees`](docs/agents/skills/parallel-worktrees/SKILL.md) | Running parallel worktrees from a clean root checkout: independent ideas, or a manager and workers on a coordinated feature with a canonical WIP branch, review pieces, testing, recovery, handoff, and cleanup |
 | [`writing`](docs/agents/skills/writing/SKILL.md)                       | Prose other people read: design documents, incident reviews, wiki pages, email, chat messages, review descriptions, and replies to review comments                                                              |
 
@@ -529,9 +514,7 @@ explicit runtime-skip setup, safe restoration,
 and a mutation-free second run without touching the network, sudo, package
 managers, or the caller's home directory.
 
-The same suite covers Herdr app provisioning, configuration linking, and the
-global skill links.
-See the [Herdr app guide](herdr-app/README.md#validation) for running-window checks.
+The same suite covers configuration linking and the global skill links.
 
 `nvim --clean --headless -l tests/shell_test.lua` exercises real Fish, Zsh,
 Homebrew shellenv, and available Ghostty integration scripts with isolated HOME
@@ -589,11 +572,6 @@ friction scan against synthetic transcripts under a temporary HOME.
   runtime installation and validation and does not create or update the
   tracked Mise fragment link. Never remove an existing managed or user-owned
   Mise fragment in this mode.
-- Link Herdr app personal files individually under `HERDR_APP_HOME` (default
-  `~/.config/herdr-app`; the override must name another absolute home),
-  keeping generated files and runtime state local. Herdr manages its keymap,
-  welcome flow, and shared preferences; custom files and existing app state
-  are preserved. Linux skips the app and its configuration.
 - Install the `terminal-browser` cask on macOS and Linux only when no
   `terminal-browser` command is on PATH. A recorded cask without its command
   stops installation before linking. Link only its `settings.json`, keeping

@@ -290,7 +290,7 @@ This configuration prioritizes:
 - **Minimal external dependencies**: Add plugins only for clear, durable capabilities; avoid wrapping native behavior in extra layers
 - **Local performant tools**: For workflows outside Neovim's core job, prefer thin integrations with self-made or locally-owned CLI tools over large in-editor plugin surfaces
 - **Readability and documentation**: Lean init.lua plus one file per plugin under `lua/kickstart/plugins/` and `lua/custom/plugins/`
-- Preserve host navigation in Rex and Herdr, and tmux-specific input routing when the task runs in tmux.
+- Preserve host navigation in Rex, and tmux-specific input routing when the task runs in tmux.
 
 ## Coding Guidelines
 

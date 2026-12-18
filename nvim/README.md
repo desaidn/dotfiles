@@ -2,7 +2,7 @@
 
 A lean Neovim configuration based on kickstart.nvim. Part of [dotfiles](../README.md).
 
-**Philosophy**: Text editing focused, native Neovim first, minimal external dependencies, and workspace-manager neutral. Neovim uses the same configuration in [Herdr app](../herdr-app/README.md), [Rex](../rex/README.md), Herdr TUI, and tmux. Prefer built-in Neovim APIs and small locally-owned tools over broad plugin layers when the native surface is enough.
+**Philosophy**: Text editing focused, native Neovim first, minimal external dependencies, and workspace-manager neutral. Neovim uses the same configuration in [Rex](../rex/README.md) and tmux. Prefer built-in Neovim APIs and small locally-owned tools over broad plugin layers when the native surface is enough.
 
 ## Features
 

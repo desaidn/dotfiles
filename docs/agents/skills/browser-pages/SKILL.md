@@ -70,12 +70,12 @@ show-page http://localhost:3000
   tab in it.
 - In Rex, the first page opens in a split to the right, and focus stays on
   your pane.
-- In Herdr TUI and tmux, terminal-browser opens the split and moves focus to
+- In tmux, terminal-browser opens the split and moves focus to
   it. Tell the user, because their typing goes to the browser until they
   switch back.
 - Without terminal-browser, Rex opens the page in the browser of the computer
-  running the Rex app. Other terminals, including Herdr app, which
-  terminal-browser does not support, use the system browser.
+  running the Rex app. Terminals that terminal-browser does not support use
+  the system browser.
 
 Tell the user what you opened and why.
 

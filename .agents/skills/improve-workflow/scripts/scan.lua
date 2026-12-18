@@ -49,13 +49,13 @@ local RESULT = { shell = [[zsh: |no matches found|parse error near|bad substitut
 local COMMAND = { fixed_sleep = [[(^|[;&|] *)sleep [0-9]{2,}]] }
 local ASSISTANT = { rex_miss = [[not (running )?(in|inside) (a )?rex|rex_session (is )?(not set|unset|empty)]] }
 -- A review launch opens a terminal tab that runs Hunk.
-local LAUNCHER = [[<rex>.*<window new>|<tab\.new>|<tab create>|<hc run>|<tmux new-window>|<rex>.*<send>|<send-keys>|<pane run>|<hc send>]]
+local LAUNCHER = [[<rex>.*<window new>|<tmux new-window>|<rex>.*<send>|<send-keys>]]
 local HUNK = [[HunkReview|<hunk diff>]]
 -- Commands that print a file, so a SKILL.md they name was read.
 local READERS = { cat = true, sed = true, head = true, tail = true, less = true, bat = true, nl = true, awk = true }
 -- Commands that type into another terminal or start another agent. Text they
 -- carry that later shows up as a typed message was sent by an agent.
-local SENDERS = { rex = true, tmux = true, herdr = true, ['herdr-app'] = true, hc = true, claude = true, codex = true }
+local SENDERS = { rex = true, tmux = true, claude = true, codex = true }
 local SKIP_PREFIX =
   { '[Request interrupted', 'Caveat:', 'Another Claude session', 'Base directory for this skill', 'This session is being continued', '# AGENTS.md' }
 -- Claude Code's own commands. Text after one of them is a setting or a
@@ -799,7 +799,7 @@ local function loaded_by_command(s, cmd, ts, active, base)
       end
     end
   end
-  local guides = { ['hunk skill show'] = 'hunk-review', ['rex skill show'] = 'rex', ['rex __internal skill'] = 'rex', ['herdr %-%-skill'] = 'herdr' }
+  local guides = { ['hunk skill show'] = 'hunk-review', ['rex skill show'] = 'rex', ['rex __internal skill'] = 'rex' }
   for pattern, name in pairs(guides) do
     local first, last = cmd:find(pattern)
     if first then
@@ -832,8 +832,8 @@ local function typed(s, ts, text)
     if t == '' then return end
   end
   -- Other entries that start with a tag are harness notices or shell input
-  -- typed with `!`. A Herdr message from another agent starts with `<hc`.
-  if t:sub(1, 1) == '<' and not vim.startswith(t, '<pasted_content') and not vim.startswith(t, '<hc from=') then return end
+  -- typed with `!`.
+  if t:sub(1, 1) == '<' and not vim.startswith(t, '<pasted_content') then return end
   -- A pasted command line, such as `/compact Keep: ...`, is not a message.
   local pasted = t:match '^<pasted_content[^>]*>%s*/([%w%-]+)'
   if pasted and BUILTIN[pasted] then
@@ -1565,10 +1565,8 @@ for _, s in ipairs(read_sessions) do
     if not seen_messages[key] then
       seen_messages[key] = true
       -- Both ends must match, so a user quoting an agent's text still counts.
-      -- Herdr marks text that one of its terminals sent with an hc tag.
       local b = bare(m.text)
-      local tagged = m.text:match '^<pasted_content[^>]*>%s*<hc from=' or m.text:match '^<hc from='
-      if tagged or #b >= 30 and sent_blob:find(b:sub(1, 100), 1, true) and sent_blob:find(b:sub(-60), 1, true) then
+      if #b >= 30 and sent_blob:find(b:sub(1, 100), 1, true) and sent_blob:find(b:sub(-60), 1, true) then
         table.insert(s.agent_sent, m)
       else
         table.insert(kept, m)

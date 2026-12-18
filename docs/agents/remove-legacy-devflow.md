@@ -39,7 +39,7 @@ this task. Do not run old `devflow init`; guard-era versions install Git hooks.
 - Coordinate running agent/review activity. Record Git HEAD, status, relevant
   refs, and worktree lists before changing repository configuration. End only
   reviews belonging to this migration before modifying their checkouts; do not
-  close unrelated Hunk, Herdr, or Neovim sessions.
+  close unrelated Hunk or Neovim sessions.
 
 The final installer used these paths regardless of the source checkout's name:
 

@@ -105,10 +105,8 @@ empty selections.
 Upgrading an active terminal, workspace manager, or Hunk binary needs special
 care: do not terminate the host carrying this task or silently close another
 review. Existing processes may keep the old binary loaded. Capture live
-sessions beforehand, retain the host-supplied compatible Herdr executable when
-available, and verify client/server access after an upgrade. If that executable
-path is stale, explain it and verify an installed alternative against the
-existing server before using it. Defer a restart that would sever the task;
+sessions beforehand and verify client/server access after an upgrade. Defer a
+restart that would sever the task;
 report it as a remaining activation step. Cask updates can quit applications;
 inspect the installed CLI's `--no-quit` behavior or coordinate a safe restart.
 

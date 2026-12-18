@@ -60,7 +60,6 @@ normalize_agent_directory() {
 CODEX_DIRECTORY="$(normalize_agent_directory "${CODEX_HOME-$HOME/.codex}")"
 PI_DIRECTORY="$(normalize_agent_directory "${PI_CODING_AGENT_DIR-$HOME/.pi/agent}")"
 WORKFLOW_HOME="$(normalize_agent_directory "$HOME")"
-HERDR_APP_DIRECTORY="$(normalize_agent_directory "${HERDR_APP_HOME-$HOME/.config/herdr-app}")"
 
 # HOME's own ancestry was validated above. Preserve redirects below it and
 # at custom locations; do not follow them to another profile's instructions.
@@ -93,7 +92,6 @@ validate_agent_directory() {
 }
 validate_agent_directory "$CODEX_DIRECTORY" CODEX_HOME
 validate_agent_directory "$PI_DIRECTORY" PI_CODING_AGENT_DIR
-validate_agent_directory "$HERDR_APP_DIRECTORY" HERDR_APP_HOME
 
 symlink_points_to() {
     [[ -L "$1" && "$1" -ef "$2" ]]
@@ -436,7 +434,6 @@ SKILL_SOURCES=(
     docs/agents/skills/browser-pages
     docs/agents/skills/coding
     docs/agents/skills/development-review
-    docs/agents/skills/herdr-app
     docs/agents/skills/parallel-worktrees
     docs/agents/skills/writing
 )
@@ -445,50 +442,12 @@ SKILL_CONTAINERS=(
     .claude/skills
 )
 
-manage_herdr_app_configs() {
-    local directory redirected file
-    for directory in "$HERDR_APP_DIRECTORY" "$HERDR_APP_DIRECTORY/themes" \
-        "$HERDR_APP_DIRECTORY/layouts" "$HERDR_APP_DIRECTORY/mods" \
-        "$HERDR_APP_DIRECTORY/mods/keyboard-guide" "$HERDR_APP_DIRECTORY/mods/keyboard-tabs" \
-        "$HERDR_APP_DIRECTORY/mods/keyboard-spaces" \
-        "$HERDR_APP_DIRECTORY/mods/keyboard-agents" "$HERDR_APP_DIRECTORY/mods/keyboard-status"
-    do
-        redirected="$(redirected_agent_parent "$directory")"
-        if [[ -n "$redirected" ]]; then
-            echo "  parent is a symlink: $redirected (preserving Herdr app configuration)"
-            return
-        fi
-        if (( RESTORE_BACKUPS == 1 )); then
-            find_latest_backup "$directory"
-            if [[ -n "$LATEST_BACKUP" ]]; then
-                mark_restore_blocked "$directory has a container backup; reconcile Herdr app backup scopes explicitly"
-                return
-            fi
-        fi
-    done
-    for file in settings.json themes/terminal.json keys.json \
-        mods/keyboard-guide/main.js mods/keyboard-guide/mod.json \
-        mods/keyboard-tabs/main.js mods/keyboard-tabs/mod.json \
-        mods/keyboard-spaces/main.js mods/keyboard-spaces/mod.json \
-        mods/keyboard-agents/main.js mods/keyboard-agents/mod.json \
-        mods/keyboard-status/main.js mods/keyboard-status/mod.json \
-        layouts/keyboard.json layouts/keyboard.svg
-    do
-        if (( RESTORE_BACKUPS == 1 )); then
-            restore_direct "herdr-app/$file" "$HERDR_APP_DIRECTORY/$file"
-        else
-            remove_owned "herdr-app/$file" "$HERDR_APP_DIRECTORY/$file" "$(dirname "$HERDR_APP_DIRECTORY/$file")"
-        fi
-    done
-}
-
 RESTORE_STATUS=0
 if (( RESTORE_BACKUPS == 1 )); then
     prepare_restore_helper || die "unable to prepare backup restoration; no managed links or backups were changed"
     echo "Restoring the newest unambiguous backups:"
     restore_direct fish .config/fish
     restore_direct ghostty .config/ghostty
-    restore_nested herdr/config.toml .config/herdr/config.toml .config/herdr
     restore_nested hunk/config.toml .config/hunk/config.toml .config/hunk
     restore_direct lazygit .config/lazygit
     restore_nested \
@@ -506,7 +465,6 @@ if (( RESTORE_BACKUPS == 1 )); then
 else
     remove_owned fish .config/fish
     remove_owned ghostty .config/ghostty
-    remove_owned herdr/config.toml .config/herdr/config.toml .config/herdr
     remove_owned hunk/config.toml .config/hunk/config.toml .config/hunk
     remove_owned lazygit .config/lazygit
     remove_owned \
@@ -523,7 +481,6 @@ else
     remove_owned terminal-browser/show-page .local/bin/show-page
 fi
 
-manage_herdr_app_configs
 manage_workflow_link "$CODEX_DIRECTORY/AGENTS.md" "$CODEX_DIRECTORY"
 manage_workflow_link "$PI_DIRECTORY/AGENTS.md" "$PI_DIRECTORY"
 manage_workflow_link "$HOME/.claude/rules/development-workflow.md" "$WORKFLOW_HOME/.claude/rules"
@@ -539,23 +496,12 @@ echo "Backups (if any) remain at:"
 shopt -s nullglob
 backups=(
     "$HOME"/.config/*.bak.*
-    "$HOME"/.config/herdr/config.toml.bak.*
     "$HOME"/.config/hunk/config.toml.bak.*
     "$HOME"/.config/mise/conf.d.bak.*
     "$HOME"/.config/mise/conf.d/00-dotfiles.toml.bak.*
     "$HOME"/.config/terminal-browser/settings.json.bak.*
     "$HOME"/.local/bin/show-page.bak.*
     "$HOME"/.zshrc.bak.*
-    "$HERDR_APP_DIRECTORY".bak.*
-    "$HERDR_APP_DIRECTORY"/*.bak.*
-    "$HERDR_APP_DIRECTORY"/themes/*.bak.*
-    "$HERDR_APP_DIRECTORY"/layouts/*.bak.*
-    "$HERDR_APP_DIRECTORY"/mods/*.bak.*
-    "$HERDR_APP_DIRECTORY"/mods/keyboard-guide/*.bak.*
-    "$HERDR_APP_DIRECTORY"/mods/keyboard-tabs/*.bak.*
-    "$HERDR_APP_DIRECTORY"/mods/keyboard-spaces/*.bak.*
-    "$HERDR_APP_DIRECTORY"/mods/keyboard-agents/*.bak.*
-    "$HERDR_APP_DIRECTORY"/mods/keyboard-status/*.bak.*
     "$CODEX_DIRECTORY"/AGENTS.md.bak.*
     "$PI_DIRECTORY"/AGENTS.md.bak.*
     "$HOME"/.claude/rules/development-workflow.md.bak.*

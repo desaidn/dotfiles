@@ -9,8 +9,7 @@ This skill describes how to run several lines of work at once in one
 repository: each in its own worktree, usually with its own agent, either as
 independent ideas or as coordinated parts of one feature under a manager.
 Use the [development workflow](../../development-workflow.md#select-the-terminal-workspace) to identify
-the task's terminal workspace. Use the installed `rex` skill in Rex and the
-[`herdr-app` skill](../herdr-app/SKILL.md) in Herdr app. The
+the task's terminal workspace. Use the installed `rex` skill in Rex. The
 [`development-review` skill](../development-review/SKILL.md) owns review,
 approval, landing, and delivery.
 
@@ -23,10 +22,10 @@ approval, landing, and delivery.
   target first, and coordinate with any agent working in it.
 - **One worktree per line of work.** Each idea or workstream gets its own
   worktree and its own `wip/` branch, created from a clean starting commit.
-- **One workspace per worktree.** Use a Rex session or Herdr app space,
-  named for the idea or workstream. Open its agent, checks, and reviews
-  there with the worktree as their working directory. Create the sessions
-  or spaces when the person agrees to the layout.
+- **One workspace per worktree.** Use a Rex session named for the idea or
+  workstream. Open its agent, checks, and reviews there with the worktree as
+  their working directory. Create the sessions when the person agrees to the
+  layout.
 
 **Where worktrees live belongs to the project.** Follow the location and
 naming the project's instructions give. If they say nothing, ask the person
@@ -135,9 +134,9 @@ and the log path.
 
 ## 6. Start workers and reach their manager
 
-When a manager resumes in the other app, existing workers and jobs stay
-in the workspace that launched them. Record the new manager's app, host,
-and native address in the worker briefs. Use each recipient's recorded
+When a manager resumes in another workspace, existing workers and jobs stay
+in the workspace that launched them. Record the new manager's host and
+native address in the worker briefs. Use each recipient's recorded
 workspace to deliver authorized messages.
 
 ### Rex
@@ -184,32 +183,6 @@ rex send -s "$recipient_session" -b "$recipient_block" -- "$message" &&
   rex send-key -s "$recipient_session" -b "$recipient_block" enter
 ```
 
-### Herdr app
-
-Use the [Herdr app skill](../herdr-app/SKILL.md#5-drive-agents-and-terminals)
-to label the manager with `group="$feature" role=manager`. Record its machine,
-space, and group in worker briefs. To launch a worker in its agreed space,
-use the space ID from the brief or from `herdr-app ls` on the window's machine.
-This example starts a Claude worker on the current machine with its first task.
-
-```sh
-hc run --bg --outlive-parent --cwd "$worktree" --label "herdr.space=$space" \
-  --label "group=$feature" --label role=worker --label "piece=$area" \
-  -- env "PATH=$PATH" claude "$brief"
-```
-
-Use the chosen harness and its launch arguments from the Herdr app skill.
-For a remote worker, use `hc run --on "$machine"` with the remote worktree
-and environment. Record the returned terminal address, including the machine
-prefix for a remote terminal. Check it with `hc get` and `hc read --lines 0`.
-
-Before sending an authorized report, resolve the manager with
-`hc ls --label "group=$feature" --label role=manager --json`. Check that
-exactly one manager matches on the recorded machine, then send with
-`hc send "$manager_address" "$message"`. For a worker, match `role=worker`
-and its `piece` label in the same group. Keep the report file if the target
-is missing or ambiguous.
-
 In other terminals, use the environment's native lookup and messaging
 instructions for the agreed group.
 
@@ -232,10 +205,6 @@ instructions for the agreed group.
     with `rex block call -s "$worker_session" -b "$job_block" process`.
     `rex wait` tracks process exit. Interactive workers can report completion
     and stay open for their next task.
-  - In Herdr app, use `hc run --bg --outlive-parent --cwd "$worktree" -- env "PATH=$PATH" COMMAND`
-    on the current machine. Use `hc wait "$job_address"` for completion and
-    `hc read "$job_address"` for output. After restarting the manager, wait
-    by the job's address.
 - Keeps the person's decisions, each branch's latest commit, and the latest
   test results current in the conversation; see section 10.
 
@@ -281,9 +250,9 @@ When a manager starts fresh, or a report seems to be missing:
 
 1. Read the latest handoff note, verify the manager's current terminal, and
    reapply its role label if it moved. Find the workers on their recorded
-   machines with `rex ls --json` or `hc ls --label "group=$feature" --json`
-   as appropriate (section 6). Compare their checkouts with `git worktree list`.
-2. Resolve each worker's terminal and read its screen with `rex capture` or `hc read`.
+   hosts with `rex ls --json` (section 6). Compare their checkouts with
+   `git worktree list`.
+2. Resolve each worker's terminal and read its screen with `rex capture`.
    Check its branch head, working tree, and report file for the latest result.
 3. Check the status files of long jobs. A job started from the old manager's
    own shell may have died with it; restart it in a persistent terminal.
@@ -301,8 +270,7 @@ outside the tracked tree and tells the person its path. The note covers the
 goal, the person's decisions, the review strategy, each workstream and review
 piece with its worktree, branch, and head, the latest test results, running
 jobs and their status files, and the next unresolved step. Record where to
-find the agents again. For Rex, give the host, session, and pane labels. For
-Herdr app, give the machine, space, group, and role labels.
+find the agents again. For Rex, give the host, session, and pane labels.
 
 ## 11. Clean up after landing
 
@@ -319,10 +287,9 @@ cleaned up and ask the person before removing any of it:
   longer needed; see [environment overlays](references/environment-overlays.md).
 - **Terminals** the agent itself started, including long-job terminals, once
   their results are in. Leave terminals the person started alone.
-- **Rex sessions and Herdr app spaces.** Inspect tabs and panes with
-  `rex session inspect "$session" --json` or `herdr-app ls` on the window's
-  machine before closing the agreed session or space. It may contain work
-  the person opened later.
+- **Rex sessions.** Inspect tabs and panes with
+  `rex session inspect "$session" --json` before closing the agreed
+  session. It may contain work the person opened later.
 
 Agents do not delete WIP or Review Branches. They are append-only history
 and review evidence; deleting them is the person's call, done by the person.

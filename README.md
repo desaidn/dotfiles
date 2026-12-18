@@ -5,9 +5,8 @@ installer manages (for example `~/dotfiles`), run `./install.sh`, and the
 system is wired up via symlinks into `~/.config/` and `~/`.
 
 Codex, Claude Code, and pi use the same Neovim and Hunk workflow in
-[Herdr app](herdr-app/README.md) and [Rex](rex/README.md). The macOS
-installer provisions Herdr app. Install Rex separately. Ghostty with Herdr
-TUI and tmux are also available.
+[Rex](rex/README.md). Install Rex separately. Ghostty and tmux are also
+available.
 [AGENTS.md](AGENTS.md) is the canonical guide to the design, dependencies, and
 contracts behind this setup.
 
@@ -59,8 +58,6 @@ see [the Install Contract](AGENTS.md#install-contract) for its exact scope.
 | ------------------------------------- | ---------------------------------------------------- | --------------------------------------------------------------------------- |
 | `fish/`                               | `~/.config/fish/`                                    | Prompt + `nvim-reset` alias                                                 |
 | `ghostty/`                            | `~/.config/ghostty/`                                 | macOS Ghostty terminal config                                               |
-| `herdr/config.toml`                   | `~/.config/herdr/config.toml`                        | Shelved Herdr TUI config                                                    |
-| `herdr-app/`                          | Personal files under `~/.config/herdr-app/`          | Herdr app settings and theme, linked individually                           |
 | `hunk/config.toml`                    | `~/.config/hunk/config.toml`                         | Review preferences                                                          |
 | `lazygit/`                            | `~/.config/lazygit/`                                 | Git Transaction Surface                                                     |
 | `mise/conf.d/00-dotfiles.toml`        | `~/.config/mise/conf.d/00-dotfiles.toml`             | Pinned global runtime defaults                                              |
@@ -73,21 +70,18 @@ see [the Install Contract](AGENTS.md#install-contract) for its exact scope.
 | `tmux/`                               | `~/.config/tmux/`                                    | Fallback multiplexer; 1-indexed windows and panes                           |
 | `zsh/.zshrc`                          | `~/.zshrc`                                           | λ prompt; no OMZ dependency                                                 |
 
-Mutable runtime state (Herdr, Hunk, Herdr app, terminal-browser) stays local
+Mutable runtime state (Hunk, terminal-browser) stays local
 and untracked. `install.sh` also runs [Plannotator](plannotator/README.md#setup)'s
 own installer.
 
 ## Daily workspace
 
-Open either app and start your agent in the project checkout. To switch
-apps mid-task, exit the agent and resume the conversation in the same
-checkout in the other app. Just bringing a window to the front leaves the
-agent in its original pane. A request such as “open a Hunk review here”
-uses the workspace where you resumed. You can also name a destination,
-such as “open the review in Rex.” See the
+Open Rex and start your agent in the project checkout. A request such as
+“open a Hunk review here” uses the Rex session where the agent runs. You can
+also name another session or host as the destination. See the
 [shared workspace instructions](docs/agents/development-workflow.md#select-the-terminal-workspace).
 
-For Codex on this Mac, run `codex --no-daemon resume` in either app and
+For Codex on this Mac, run `codex --no-daemon resume` in Rex and
 select the conversation. The flag keeps Codex's commands in the terminal
 where you launched it.
 
@@ -95,20 +89,9 @@ where you launched it.
 # Rex on macOS
 open -b com.superlogical.rex
 
-# Herdr app on macOS
-herdr-app
-
-# Herdr TUI, from Ghostty or an SSH shell
-herdr
-
 # Deliberate fallback/compatibility session
 tmux new-session -A -s dev
 ```
-
-These are top-level alternatives. Herdr TUI keeps its own server and state,
-separate from Herdr app's core; plain `herdr` still starts or reattaches it on
-macOS or Linux. Tmux remains independently available for tmux-specific
-workflows.
 
 Per-machine shell overrides live in `~/.local/share/dotfiles/local.fish` and
 `local.zsh`; see [per-machine activation](AGENTS.md#per-machine-activation).
@@ -128,8 +111,7 @@ semantics and safety guarantees.
 
 ## Guides
 
-Usage guides: [Neovim](nvim/README.md), [Herdr app](herdr-app/README.md),
-[Herdr TUI](herdr/README.md), [tmux](tmux/README.md),
+Usage guides: [Neovim](nvim/README.md), [tmux](tmux/README.md),
 [LazyGit](lazygit/README.md), [Fish](fish/README.md), [Zsh](zsh/README.md),
 [Ghostty](ghostty/README.md), [Rex](rex/README.md),
 [terminal-browser](terminal-browser/README.md), and

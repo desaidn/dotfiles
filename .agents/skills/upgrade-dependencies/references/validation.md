@@ -12,7 +12,6 @@ HEADs rather than relying solely on successful downloads.
 | Hunk or terminal integration                                | The real-PTY Hunk regression documented in `nvim/AGENTS.md`; use only its isolated fixtures and sessions                                      |
 | Fish/zsh or shell integration                               | `nvim --clean --headless -l tests/shell_test.lua`, plus applicable tool instructions; report any skipped Python or Ghostty integration checks |
 | tmux                                                        | The isolated server/config check in `tmux/AGENTS.md`                                                                                          |
-| Herdr                                                       | `herdr config check` and compatible client/server verification; restarting a live workspace is separate from checking the installed binary    |
 | Other selected applications/casks                           | Installed version/ownership and an appropriate non-disruptive capability/config check; report anything that requires a user restart           |
 
 For the full Neovim Lua suite, use the documented zsh glob from the repository

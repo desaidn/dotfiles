@@ -5,7 +5,7 @@ Guidance for coding agents working on the tmux config. See [`../AGENTS.md`](../A
 ## Configuration Purpose
 
 Start tmux as a top-level multiplexer when a task needs tmux-specific
-features. In a Rex or Herdr task, open agent panes in the task's own workspace.
+features. In a Rex task, open agent panes in the task's own workspace.
 
 A single `tmux.conf` file provides:
 

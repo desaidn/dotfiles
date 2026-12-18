@@ -39,12 +39,9 @@ minimum.
 | --- | --- |
 | A terminal tab that already has a browser | A new tab in that browser |
 | Rex | A split to the right; focus stays on the calling pane |
-| Herdr TUI, tmux, and the other terminals terminal-browser supports | A split that terminal-browser opens; focus moves to it |
+| tmux and the other terminals terminal-browser supports | A split that terminal-browser opens; focus moves to it |
 | Rex without terminal-browser | The browser of the computer running the Rex app, through `rex open` |
-| Herdr app and other terminals | The system browser |
-
-terminal-browser has no Herdr app support, so Herdr app always uses the system
-browser.
+| Other terminals | The system browser |
 
 ## Agent control on older Linux
 

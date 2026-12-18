@@ -495,14 +495,6 @@ case "${0##*/}" in
             printf 'Ghostty 1.3.0\n'
         fi
         ;;
-    herdr-app|Herdr)
-        [[ "${1:-}" == --version ]] || exit 2
-        if [[ -f "$DOTFILES_TEST_STATE/herdr-app-version" ]]; then
-            printf 'herdr-app %s\n' "$(cat "$DOTFILES_TEST_STATE/herdr-app-version")"
-        else
-            printf 'herdr-app 0.1.16\n'
-        fi
-        ;;
     *)
         exit 0
         ;;
@@ -513,7 +505,7 @@ SCRIPT
 #!/usr/bin/env bash
 install_formula_commands() {
     local command_name
-    for command_name in git fish zsh nvim herdr tmux lazygit atuin btop gh rg tree-sitter cmake ctest ninja hunk wl-copy wl-paste xclip; do
+    for command_name in git fish zsh nvim tmux lazygit atuin btop gh rg tree-sitter cmake ctest ninja hunk wl-copy wl-paste xclip; do
         cp "$DOTFILES_TEST_FORMULA_TEMPLATE" "$DOTFILES_TEST_FAKE_BIN/$command_name"
         chmod +x "$DOTFILES_TEST_FAKE_BIN/$command_name"
     done
@@ -609,13 +601,6 @@ case "${1:-}" in
                         cp "$DOTFILES_TEST_FORMULA_TEMPLATE" "$DOTFILES_TEST_FAKE_BIN/ghostty"
                         chmod +x "$DOTFILES_TEST_FAKE_BIN/ghostty"
                         ;;
-                    herdr-app)
-                        mkdir -p "$DOTFILES_TEST_APPLICATION_DIR/Herdr.app/Contents/MacOS"
-                        cp "$DOTFILES_TEST_FORMULA_TEMPLATE" "$DOTFILES_TEST_APPLICATION_DIR/Herdr.app/Contents/MacOS/Herdr"
-                        chmod +x "$DOTFILES_TEST_APPLICATION_DIR/Herdr.app/Contents/MacOS/Herdr"
-                        cp "$DOTFILES_TEST_FORMULA_TEMPLATE" "$DOTFILES_TEST_FAKE_BIN/herdr-app"
-                        chmod +x "$DOTFILES_TEST_FAKE_BIN/herdr-app"
-                        ;;
                     raycast|flashspace)
                         case "$name" in
                             raycast) app_name=Raycast ;;
@@ -704,7 +689,6 @@ new_fixture() {
     FIXTURE_OS="$os_name"
     FIXTURE_CODEX_DIRECTORY="$FIXTURE_HOME/.codex"
     FIXTURE_PI_DIRECTORY="$FIXTURE_HOME/.pi/agent"
-    FIXTURE_HERDR_APP_DIRECTORY="$FIXTURE_HOME/.config/herdr-app"
     FIXTURE_REAL_NVIM="$(command -v nvim)"
     FIXTURE_REAL_CC="$(command -v cc)"
     if [[ -n "$package_manager" ]]; then
@@ -751,7 +735,6 @@ run_installer() {
             HOME="$run_home" \
             CODEX_HOME="$FIXTURE_CODEX_DIRECTORY" \
             PI_CODING_AGENT_DIR="$FIXTURE_PI_DIRECTORY" \
-            HERDR_APP_HOME="$FIXTURE_HERDR_APP_DIRECTORY" \
             PATH="$FIXTURE_FAKE_BIN${FIXTURE_SYSTEM_PATH:+:$FIXTURE_SYSTEM_PATH}" \
             DOTFILES_BREW_PATHS="$FIXTURE_FAKE_BIN/brew" \
             DOTFILES_APPLICATION_DIRS="$FIXTURE_APPLICATION_DIR" \
@@ -795,7 +778,6 @@ run_uninstaller() {
         TMPDIR="$FIXTURE_ROOT/tmp" \
         CODEX_HOME="$FIXTURE_CODEX_DIRECTORY" \
         PI_CODING_AGENT_DIR="$FIXTURE_PI_DIRECTORY" \
-        HERDR_APP_HOME="$FIXTURE_HERDR_APP_DIRECTORY" \
         PATH="$FIXTURE_FAKE_BIN${FIXTURE_SYSTEM_PATH:+:$FIXTURE_SYSTEM_PATH}" \
         DOTFILES_TEST_FAKE_BIN="$FIXTURE_FAKE_BIN" \
         DOTFILES_TEST_GENERIC_TEMPLATE="$FIXTURE_GENERIC_TEMPLATE" \
@@ -829,44 +811,15 @@ assert_workflow_links() {
     assert_symlink "$FIXTURE_HOME/.claude/rules/development-workflow.md" "$REPO_ROOT/docs/agents/development-workflow.md"
     local container skill
     for container in .agents/skills .claude/skills; do
-        for skill in browser-pages coding development-review herdr-app parallel-worktrees writing; do
+        for skill in browser-pages coding development-review parallel-worktrees writing; do
             assert_symlink "$FIXTURE_HOME/$container/$skill" "$REPO_ROOT/docs/agents/skills/$skill"
         done
     done
 }
 
-assert_herdr_app_links() {
-    local file directory
-    for file in settings.json themes/terminal.json keys.json \
-        mods/keyboard-guide/main.js mods/keyboard-guide/mod.json \
-        mods/keyboard-tabs/main.js mods/keyboard-tabs/mod.json \
-        mods/keyboard-spaces/main.js mods/keyboard-spaces/mod.json \
-        mods/keyboard-agents/main.js mods/keyboard-agents/mod.json \
-        mods/keyboard-status/main.js mods/keyboard-status/mod.json \
-        layouts/keyboard.json layouts/keyboard.svg
-    do
-        assert_symlink "$FIXTURE_HERDR_APP_DIRECTORY/$file" "$REPO_ROOT/herdr-app/$file"
-    done
-    for directory in "$FIXTURE_HERDR_APP_DIRECTORY" "$FIXTURE_HERDR_APP_DIRECTORY/themes" \
-        "$FIXTURE_HERDR_APP_DIRECTORY/layouts" "$FIXTURE_HERDR_APP_DIRECTORY/mods" \
-        "$FIXTURE_HERDR_APP_DIRECTORY/mods/keyboard-guide" "$FIXTURE_HERDR_APP_DIRECTORY/mods/keyboard-tabs" \
-        "$FIXTURE_HERDR_APP_DIRECTORY/mods/keyboard-spaces" \
-        "$FIXTURE_HERDR_APP_DIRECTORY/mods/keyboard-agents" "$FIXTURE_HERDR_APP_DIRECTORY/mods/keyboard-status"
-    do
-        [[ -d "$directory" && ! -L "$directory" ]] ||
-            fail "Herdr app container must remain a real directory: $directory"
-    done
-}
-
 assert_non_mise_links() {
     assert_workflow_links
-    if [[ "$FIXTURE_OS" == Darwin ]]; then
-        assert_herdr_app_links
-    else
-        assert_not_exists "$FIXTURE_HERDR_APP_DIRECTORY"
-    fi
     assert_symlink "$FIXTURE_HOME/.config/fish" "$REPO_ROOT/fish"
-    assert_symlink "$FIXTURE_HOME/.config/herdr/config.toml" "$REPO_ROOT/herdr/config.toml"
     assert_symlink "$FIXTURE_HOME/.config/hunk/config.toml" "$REPO_ROOT/hunk/config.toml"
     assert_symlink "$FIXTURE_HOME/.config/lazygit" "$REPO_ROOT/lazygit"
     assert_symlink "$FIXTURE_HOME/.config/nvim" "$REPO_ROOT/nvim"
@@ -886,17 +839,6 @@ assert_common_links() {
 }
 
 assert_common_links_removed() {
-    local file
-    for file in settings.json themes/terminal.json keys.json \
-        mods/keyboard-guide/main.js mods/keyboard-guide/mod.json \
-        mods/keyboard-tabs/main.js mods/keyboard-tabs/mod.json \
-        mods/keyboard-spaces/main.js mods/keyboard-spaces/mod.json \
-        mods/keyboard-agents/main.js mods/keyboard-agents/mod.json \
-        mods/keyboard-status/main.js mods/keyboard-status/mod.json \
-        layouts/keyboard.json layouts/keyboard.svg
-    do
-        assert_not_exists "$FIXTURE_HERDR_APP_DIRECTORY/$file"
-    done
     assert_not_exists "$FIXTURE_CODEX_DIRECTORY/AGENTS.md"
     assert_not_exists "$FIXTURE_PI_DIRECTORY/AGENTS.md"
     assert_not_exists "$FIXTURE_HOME/.claude/rules/development-workflow.md"
@@ -905,15 +847,12 @@ assert_common_links_removed() {
     assert_not_exists "$FIXTURE_HOME/.agents/skills/coding"
     assert_not_exists "$FIXTURE_HOME/.claude/skills/coding"
     assert_not_exists "$FIXTURE_HOME/.agents/skills/development-review"
-    assert_not_exists "$FIXTURE_HOME/.agents/skills/herdr-app"
     assert_not_exists "$FIXTURE_HOME/.claude/skills/development-review"
-    assert_not_exists "$FIXTURE_HOME/.claude/skills/herdr-app"
     assert_not_exists "$FIXTURE_HOME/.agents/skills/parallel-worktrees"
     assert_not_exists "$FIXTURE_HOME/.claude/skills/parallel-worktrees"
     assert_not_exists "$FIXTURE_HOME/.agents/skills/writing"
     assert_not_exists "$FIXTURE_HOME/.claude/skills/writing"
     assert_not_exists "$FIXTURE_HOME/.config/fish"
-    assert_not_exists "$FIXTURE_HOME/.config/herdr/config.toml"
     assert_not_exists "$FIXTURE_HOME/.config/hunk/config.toml"
     assert_not_exists "$FIXTURE_HOME/.config/mise/conf.d/00-dotfiles.toml"
     assert_not_exists "$FIXTURE_HOME/.config/nvim"
@@ -939,7 +878,6 @@ test_macos_fresh_and_second_run() {
     assert_log_count 1 "brew bootstrap" "$FIXTURE_LOG"
     assert_log_count 1 "brew bundle install" "$FIXTURE_LOG"
     assert_log_count 1 "brew cask install ghostty" "$FIXTURE_LOG"
-    assert_log_count 1 "brew cask install herdr-app" "$FIXTURE_LOG"
     assert_log_count 1 "brew cask install font-jetbrains-mono" "$FIXTURE_LOG"
     assert_log_count 1 "brew cask install raycast" "$FIXTURE_LOG"
     assert_log_count 1 "brew cask install flashspace" "$FIXTURE_LOG"
@@ -954,7 +892,6 @@ test_macos_fresh_and_second_run() {
     assert_log_count 1 "brew bootstrap" "$FIXTURE_LOG"
     assert_log_count 1 "brew bundle install" "$FIXTURE_LOG"
     assert_log_count 1 "brew cask install ghostty" "$FIXTURE_LOG"
-    assert_log_count 1 "brew cask install herdr-app" "$FIXTURE_LOG"
     assert_log_count 1 "brew cask install font-jetbrains-mono" "$FIXTURE_LOG"
     assert_log_count 1 "brew cask install raycast" "$FIXTURE_LOG"
     assert_log_count 1 "brew cask install flashspace" "$FIXTURE_LOG"
@@ -1171,218 +1108,6 @@ test_ghostty_compatibility_precedes_configuration_links() {
     pass "Ghostty compatibility is checked before linking and newer versions are accepted"
 }
 
-test_herdr_app_installation_preserves_existing_applications() {
-    local version
-    for version in 0.1.15 0.1.16 0.2.0 invalid; do
-        new_fixture "herdr-app-$version" Darwin
-        mkdir -p "$FIXTURE_APPLICATION_DIR/Herdr.app/Contents/MacOS"
-        cp "$FIXTURE_FORMULA_TEMPLATE" "$FIXTURE_APPLICATION_DIR/Herdr.app/Contents/MacOS/Herdr"
-        chmod +x "$FIXTURE_APPLICATION_DIR/Herdr.app/Contents/MacOS/Herdr"
-        printf '%s\n' "$version" >"$FIXTURE_STATE/herdr-app-version"
-        if [[ "$version" == 0.1.15 || "$version" == invalid ]]; then
-            run_installer failure
-            grep -Fq 'Herdr app 0.1.16+ is required' "$FIXTURE_OUTPUT" ||
-                fail "incompatible Herdr app did not explain its required version"
-            assert_not_exists "$FIXTURE_HOME/.config"
-        else
-            run_installer
-            run_installer
-            assert_common_links
-        fi
-        assert_log_count 0 "brew cask install herdr-app" "$FIXTURE_LOG"
-    done
-
-    new_fixture missing-herdr-app-cask Darwin
-    : >"$FIXTURE_STATE/cask-herdr-app"
-    run_installer failure
-    grep -Fq 'Herdr.app is missing; repair the cask' "$FIXTURE_OUTPUT" ||
-        fail "missing Herdr app cask files did not explain repair"
-    assert_not_exists "$FIXTURE_HOME/.config"
-    assert_log_count 0 "brew cask install herdr-app" "$FIXTURE_LOG"
-
-    new_fixture incomplete-herdr-app Darwin
-    mkdir -p "$FIXTURE_APPLICATION_DIR/Herdr.app"
-    printf 'personal bundle content\n' >"$FIXTURE_APPLICATION_DIR/Herdr.app/personal"
-    run_installer failure
-    grep -Fxq 'personal bundle content' "$FIXTURE_APPLICATION_DIR/Herdr.app/personal" ||
-        fail "incomplete app bundle was replaced"
-    assert_not_exists "$FIXTURE_HOME/.config"
-    assert_log_count 0 "brew cask install herdr-app" "$FIXTURE_LOG"
-    pass "Herdr app cask installation preserves compatible manual apps and diagnoses incomplete installations"
-}
-
-test_herdr_app_links_preserve_state_and_restore_personal_files() {
-    local file backup count
-    new_fixture herdr-app-state Darwin
-    for file in settings.json themes/terminal.json keys.json \
-        mods/keyboard-guide/mod.json mods/keyboard-guide/main.js \
-        mods/keyboard-tabs/mod.json mods/keyboard-tabs/main.js \
-        mods/keyboard-spaces/mod.json mods/keyboard-spaces/main.js \
-        mods/keyboard-agents/mod.json mods/keyboard-agents/main.js \
-        mods/keyboard-status/mod.json mods/keyboard-status/main.js \
-        layouts/keyboard.json layouts/keyboard.svg \
-        mods/legacy-prefix/mod.json mods/legacy-prefix/main.js
-    do
-        mkdir -p "$(dirname "$FIXTURE_HERDR_APP_DIRECTORY/$file")"
-        printf 'original %s\n' "$file" >"$FIXTURE_HERDR_APP_DIRECTORY/$file"
-    done
-    printf '{"agents.sort":"recent","layout":"main","personal":true}\n' >"$FIXTURE_HERDR_APP_DIRECTORY/shared.json"
-    printf 'personal view\n' >"$FIXTURE_HERDR_APP_DIRECTORY/view.json"
-    printf 'generated guide\n' >"$FIXTURE_HERDR_APP_DIRECTORY/AGENTS.md"
-    mkdir -p "$FIXTURE_HERDR_APP_DIRECTORY/mods/shipped"
-    printf 'shipped mod\n' >"$FIXTURE_HERDR_APP_DIRECTORY/mods/shipped/main.js"
-    printf 'shipped layout\n' >"$FIXTURE_HERDR_APP_DIRECTORY/layouts/main.json"
-
-    run_installer
-    run_installer
-    assert_herdr_app_links
-    grep -Fxq '{"agents.sort":"recent","layout":"main","personal":true}' "$FIXTURE_HERDR_APP_DIRECTORY/shared.json" ||
-        fail "installer overwrote existing Herdr app preferences"
-    for file in settings.json themes/terminal.json keys.json \
-        mods/keyboard-guide/mod.json mods/keyboard-guide/main.js \
-        mods/keyboard-tabs/mod.json mods/keyboard-tabs/main.js \
-        mods/keyboard-spaces/mod.json mods/keyboard-spaces/main.js \
-        mods/keyboard-agents/mod.json mods/keyboard-agents/main.js \
-        mods/keyboard-status/mod.json mods/keyboard-status/main.js \
-        layouts/keyboard.json layouts/keyboard.svg
-    do
-        count=0
-        for backup in "$FIXTURE_HERDR_APP_DIRECTORY/$file".bak.*; do
-            [[ -f "$backup" ]] || continue
-            count=$((count + 1))
-            grep -Fxq "original $file" "$backup" || fail "Herdr app backup lost original content: $file"
-        done
-        assert_eq 1 "$count" "repeat installation should preserve exactly one original backup for $file"
-    done
-    for file in mods/legacy-prefix/mod.json mods/legacy-prefix/main.js; do
-        grep -Fxq "original $file" "$FIXTURE_HERDR_APP_DIRECTORY/$file" ||
-            fail "installer changed an unmanaged Herdr app file: $file"
-        assert_not_exists "$FIXTURE_HERDR_APP_DIRECTORY/$file.bak."*
-    done
-
-    run_uninstaller 0 --restore
-    run_uninstaller 0 --restore
-    for file in keys.json settings.json themes/terminal.json \
-        mods/keyboard-guide/mod.json mods/keyboard-guide/main.js \
-        mods/keyboard-tabs/mod.json mods/keyboard-tabs/main.js \
-        mods/keyboard-spaces/mod.json mods/keyboard-spaces/main.js \
-        mods/keyboard-agents/mod.json mods/keyboard-agents/main.js \
-        mods/keyboard-status/mod.json mods/keyboard-status/main.js \
-        layouts/keyboard.json layouts/keyboard.svg \
-        mods/legacy-prefix/mod.json mods/legacy-prefix/main.js
-    do
-        grep -Fxq "original $file" "$FIXTURE_HERDR_APP_DIRECTORY/$file" ||
-            fail "uninstall did not restore Herdr app file: $file"
-    done
-    grep -Fxq 'personal view' "$FIXTURE_HERDR_APP_DIRECTORY/view.json" || fail "Herdr app view was changed"
-    grep -Fxq 'generated guide' "$FIXTURE_HERDR_APP_DIRECTORY/AGENTS.md" || fail "generated app guide was changed"
-    grep -Fxq 'shipped mod' "$FIXTURE_HERDR_APP_DIRECTORY/mods/shipped/main.js" || fail "shipped mod was changed"
-    grep -Fxq 'shipped layout' "$FIXTURE_HERDR_APP_DIRECTORY/layouts/main.json" || fail "shipped layout was changed"
-    pass "Herdr app personal files are backed up once and restored without touching generated or runtime state"
-}
-
-test_herdr_app_home_preflight_and_uninstall_are_safe() {
-    local blocked source_name fixture_repo
-    for blocked in '' / relative "$REPO_ROOT/herdr-app" .config/nvim/app; do
-        new_fixture "herdr-app-unsafe-${blocked//\//-}" Darwin
-        case "$blocked" in
-            .config/*) FIXTURE_HERDR_APP_DIRECTORY="$FIXTURE_HOME/$blocked" ;;
-            *) FIXTURE_HERDR_APP_DIRECTORY="$blocked" ;;
-        esac
-        run_installer failure
-        assert_log_count 0 "brew bootstrap" "$FIXTURE_LOG"
-        assert_not_exists "$FIXTURE_HOME/.zshrc"
-    done
-    for blocked in themes layouts mods mods/keyboard-guide mods/keyboard-tabs mods/keyboard-spaces mods/keyboard-agents mods/keyboard-status; do
-        new_fixture "herdr-app-blocked-${blocked//\//-}" Darwin
-        mkdir -p "$(dirname "$FIXTURE_HERDR_APP_DIRECTORY/$blocked")"
-        printf 'personal parent\n' >"$FIXTURE_HERDR_APP_DIRECTORY/$blocked"
-        run_installer failure
-        grep -Fxq 'personal parent' "$FIXTURE_HERDR_APP_DIRECTORY/$blocked" ||
-            fail "blocked Herdr app parent was changed"
-        assert_log_count 0 "brew bootstrap" "$FIXTURE_LOG"
-    done
-
-    new_fixture herdr-app-custom Darwin
-    FIXTURE_HERDR_APP_DIRECTORY="$FIXTURE_HOME/custom app"
-    run_installer
-    assert_herdr_app_links
-    assert_not_exists "$FIXTURE_HERDR_APP_DIRECTORY/shared.json"
-    run_uninstaller 0
-    assert_common_links_removed
-    assert_not_exists "$FIXTURE_HERDR_APP_DIRECTORY/shared.json"
-
-    new_fixture herdr-app-redirect Darwin
-    mkdir -p "$FIXTURE_HOME/other-profile"
-    ln -s "$FIXTURE_HOME/other-profile" "$FIXTURE_HOME/redirect"
-    FIXTURE_HERDR_APP_DIRECTORY="$FIXTURE_HOME/redirect/app"
-    run_installer failure
-    assert_not_exists "$FIXTURE_HOME/other-profile/app"
-    assert_log_count 0 "brew bootstrap" "$FIXTURE_LOG"
-
-    for blocked in layouts mods mods/keyboard-guide mods/keyboard-tabs mods/keyboard-spaces mods/keyboard-agents mods/keyboard-status; do
-        new_fixture "herdr-app-redirect-${blocked//\//-}" Darwin
-        mkdir -p "$(dirname "$FIXTURE_HERDR_APP_DIRECTORY/$blocked")" "$FIXTURE_HOME/redirected-mods"
-        printf 'personal mod\n' >"$FIXTURE_HOME/redirected-mods/main.js"
-        ln -s "$FIXTURE_HOME/redirected-mods" "$FIXTURE_HERDR_APP_DIRECTORY/$blocked"
-        run_installer failure
-        assert_log_count 0 "brew bootstrap" "$FIXTURE_LOG"
-        assert_not_exists "$FIXTURE_HERDR_APP_DIRECTORY/keys.json"
-        grep -Fxq 'personal mod' "$FIXTURE_HOME/redirected-mods/main.js" || fail "redirected mod was changed"
-
-        new_fixture "herdr-app-uninstall-redirect-${blocked//\//-}" Darwin
-        run_installer
-        mv "$FIXTURE_HERDR_APP_DIRECTORY/$blocked" "$FIXTURE_HOME/redirected-mods"
-        ln -s "$FIXTURE_HOME/redirected-mods" "$FIXTURE_HERDR_APP_DIRECTORY/$blocked"
-        run_uninstaller 0
-        assert_symlink "$FIXTURE_HERDR_APP_DIRECTORY/$blocked" "$FIXTURE_HOME/redirected-mods"
-        assert_symlink "$FIXTURE_HERDR_APP_DIRECTORY/keys.json" "$REPO_ROOT/herdr-app/keys.json"
-        assert_symlink "$FIXTURE_HERDR_APP_DIRECTORY/mods/keyboard-guide/main.js" "$REPO_ROOT/herdr-app/mods/keyboard-guide/main.js"
-        run_uninstaller 0 --restore
-        assert_symlink "$FIXTURE_HERDR_APP_DIRECTORY/mods/keyboard-guide/main.js" "$REPO_ROOT/herdr-app/mods/keyboard-guide/main.js"
-    done
-
-    new_fixture herdr-app-uninstall-foreign-files Darwin
-    run_installer
-    for blocked in keys.json layouts/keyboard.json mods/keyboard-guide/main.js \
-        mods/keyboard-tabs/main.js mods/keyboard-spaces/main.js mods/keyboard-agents/main.js mods/keyboard-status/main.js; do
-        unlink "$FIXTURE_HERDR_APP_DIRECTORY/$blocked"
-        printf 'custom file\n' >"$FIXTURE_HOME/custom-${blocked//\//-}"
-        ln -s "$FIXTURE_HOME/custom-${blocked//\//-}" "$FIXTURE_HERDR_APP_DIRECTORY/$blocked"
-    done
-    run_uninstaller 0
-    run_uninstaller 0 --restore
-    for blocked in keys.json layouts/keyboard.json mods/keyboard-guide/main.js \
-        mods/keyboard-tabs/main.js mods/keyboard-spaces/main.js mods/keyboard-agents/main.js mods/keyboard-status/main.js; do
-        assert_symlink "$FIXTURE_HERDR_APP_DIRECTORY/$blocked" "$FIXTURE_HOME/custom-${blocked//\//-}"
-        grep -Fxq 'custom file' "$FIXTURE_HOME/custom-${blocked//\//-}" || fail "foreign file was changed"
-    done
-
-    new_fixture herdr-app-ambiguous-restore Darwin
-    run_installer
-    mkdir -p "$FIXTURE_HERDR_APP_DIRECTORY.bak.1"
-    printf 'old settings\n' >"$FIXTURE_HERDR_APP_DIRECTORY/settings.json.bak.2"
-    run_uninstaller 1 --restore
-    assert_herdr_app_links
-    assert_exists "$FIXTURE_HERDR_APP_DIRECTORY.bak.1"
-    assert_exists "$FIXTURE_HERDR_APP_DIRECTORY/settings.json.bak.2"
-
-    new_fixture herdr-app-missing-source Darwin
-    fixture_repo="$FIXTURE_ROOT/repo"
-    mkdir -p "$fixture_repo"
-    cp "$REPO_ROOT/install.sh" "$REPO_ROOT/Brewfile" "$fixture_repo/"
-    for source_name in fish ghostty herdr hunk lazygit mise nvim tmux docs templates terminal-browser zsh; do
-        ln -s "$REPO_ROOT/$source_name" "$fixture_repo/$source_name"
-    done
-    FIXTURE_INSTALL_REPO_ROOT="$fixture_repo"
-    run_installer failure
-    grep -Fq 'missing or invalid tracked configuration file:' "$FIXTURE_OUTPUT" ||
-        fail "missing Herdr app sources were not preflighted"
-    assert_log_count 0 "brew bootstrap" "$FIXTURE_LOG"
-    assert_not_exists "$FIXTURE_HOME/.config"
-    pass "Herdr app homes, source preflight, redirects, and backup scopes remain safe"
-}
-
 test_concurrent_installers_preserve_original_backup() {
     local first_pid second_status deadline backup
     new_fixture concurrent-installs Darwin
@@ -1492,7 +1217,6 @@ test_linux_manager_fresh_and_second_run() {
     assert_log_count 1 "brew bundle install" "$FIXTURE_LOG"
     assert_log_count 1 "mise install" "$FIXTURE_LOG"
     assert_log_count 0 "brew cask install ghostty" "$FIXTURE_LOG"
-    assert_log_count 0 "brew cask install herdr-app" "$FIXTURE_LOG"
     assert_log_count 0 "brew cask install font-jetbrains-mono" "$FIXTURE_LOG"
     assert_log_count 0 "brew cask install raycast" "$FIXTURE_LOG"
     assert_log_count 0 "brew cask install flashspace" "$FIXTURE_LOG"
@@ -1515,7 +1239,6 @@ test_linux_manager_fresh_and_second_run() {
     assert_log_count 1 "mise install" "$FIXTURE_LOG"
     assert_log_count 1 "fish login environment ready" "$FIXTURE_LOG"
     assert_log_count 0 "brew cask install ghostty" "$FIXTURE_LOG"
-    assert_log_count 0 "brew cask install herdr-app" "$FIXTURE_LOG"
     assert_log_count 0 "brew cask install font-jetbrains-mono" "$FIXTURE_LOG"
     assert_log_count 0 "brew cask install raycast" "$FIXTURE_LOG"
     assert_log_count 0 "brew cask install flashspace" "$FIXTURE_LOG"
@@ -1691,7 +1414,7 @@ test_neovim_check_failures_precede_configuration_links() {
         fixture_repo="$FIXTURE_ROOT/repo"
         mkdir -p "$fixture_repo/nvim/lua/custom/lib"
         cp "$REPO_ROOT/install.sh" "$REPO_ROOT/Brewfile" "$fixture_repo/"
-        for source_name in fish ghostty herdr herdr-app hunk lazygit mise templates tmux docs terminal-browser zsh; do
+        for source_name in fish ghostty hunk lazygit mise templates tmux docs terminal-browser zsh; do
             ln -s "$REPO_ROOT/$source_name" "$fixture_repo/$source_name"
         done
         FIXTURE_INSTALL_REPO_ROOT="$(cd "$fixture_repo" && pwd -P)"
@@ -1973,11 +1696,11 @@ test_uninstall_restores_latest_backups() {
     new_fixture uninstall-restore Darwin
     mkdir -p \
         "$FIXTURE_HOME/.config/fish" \
-        "$FIXTURE_HOME/.config/herdr" \
+        "$FIXTURE_HOME/.config/hunk" \
         "$FIXTURE_HOME/.config/mise" \
         "$FIXTURE_HOME/user-mise"
     printf 'original fish config\n' >"$FIXTURE_HOME/.config/fish/user.fish"
-    printf 'original herdr config\n' >"$FIXTURE_HOME/.config/herdr/config.toml"
+    printf 'original hunk config\n' >"$FIXTURE_HOME/.config/hunk/config.toml"
     printf 'original zsh config\n' >"$FIXTURE_HOME/.zshrc"
     printf 'older zsh config\n' >"$FIXTURE_HOME/.zshrc.bak.1"
     printf 'older lazygit config\n' >"$FIXTURE_HOME/.config/lazygit.bak.0007"
@@ -1992,8 +1715,8 @@ test_uninstall_restores_latest_backups() {
         fail "Fish directory backup was not restored"
     grep -Fxq 'original fish config' "$FIXTURE_HOME/.config/fish/user.fish" ||
         fail "restored Fish directory lost its content"
-    grep -Fxq 'original herdr config' "$FIXTURE_HOME/.config/herdr/config.toml" ||
-        fail "Herdr config backup was not restored"
+    grep -Fxq 'original hunk config' "$FIXTURE_HOME/.config/hunk/config.toml" ||
+        fail "Hunk config backup was not restored"
     grep -Fxq 'original zsh config' "$FIXTURE_HOME/.zshrc" ||
         fail "newest zsh backup was not restored"
     grep -Fxq 'older zsh config' "$FIXTURE_HOME/.zshrc.bak.1" ||
@@ -2039,11 +1762,11 @@ test_uninstall_preserves_backups_when_destination_appears() {
                     ln -s "$REPO_ROOT/fish" "$target"
                     ;;
                 leaf)
-                    target="$FIXTURE_HOME/.config/herdr/config.toml"
+                    target="$FIXTURE_HOME/.config/hunk/config.toml"
                     backup="$target.bak.1"
                     mkdir -p "${target%/*}"
                     printf 'original file\n' >"$backup"
-                    ln -s "$REPO_ROOT/herdr/config.toml" "$target"
+                    ln -s "$REPO_ROOT/hunk/config.toml" "$target"
                     ;;
                 container)
                     target="$FIXTURE_HOME/.config/mise/conf.d"
@@ -2116,13 +1839,13 @@ test_uninstall_preserves_links_when_restore_compilation_is_unavailable() {
     for failure in missing broken; do
         new_fixture "uninstall-compiler-$failure" Darwin
         mkdir -p "$FIXTURE_HOME/.config/fish.bak.1" \
-            "$FIXTURE_HOME/.config/herdr" "$FIXTURE_HOME/.config/mise/conf.d" \
+            "$FIXTURE_HOME/.config/hunk" "$FIXTURE_HOME/.config/mise/conf.d" \
             "$FIXTURE_HOME/user-mise"
         printf 'original directory\n' >"$FIXTURE_HOME/.config/fish.bak.1/original"
-        printf 'original file\n' >"$FIXTURE_HOME/.config/herdr/config.toml.bak.1"
+        printf 'original file\n' >"$FIXTURE_HOME/.config/hunk/config.toml.bak.1"
         ln -s "$REPO_ROOT/fish" "$FIXTURE_HOME/.config/fish"
         ln -s "$REPO_ROOT/nvim" "$FIXTURE_HOME/.config/nvim"
-        ln -s "$REPO_ROOT/herdr/config.toml" "$FIXTURE_HOME/.config/herdr/config.toml"
+        ln -s "$REPO_ROOT/hunk/config.toml" "$FIXTURE_HOME/.config/hunk/config.toml"
         ln -s "$REPO_ROOT/mise/conf.d/00-dotfiles.toml" "$FIXTURE_HOME/.config/mise/conf.d/00-dotfiles.toml"
         ln -s "$FIXTURE_HOME/user-mise" "$FIXTURE_HOME/.config/mise/conf.d.bak.1"
         if [[ "$failure" == missing ]]; then
@@ -2136,10 +1859,10 @@ test_uninstall_preserves_links_when_restore_compilation_is_unavailable() {
 
         assert_symlink "$FIXTURE_HOME/.config/fish" "$REPO_ROOT/fish"
         assert_symlink "$FIXTURE_HOME/.config/nvim" "$REPO_ROOT/nvim"
-        assert_symlink "$FIXTURE_HOME/.config/herdr/config.toml" "$REPO_ROOT/herdr/config.toml"
+        assert_symlink "$FIXTURE_HOME/.config/hunk/config.toml" "$REPO_ROOT/hunk/config.toml"
         assert_symlink "$FIXTURE_HOME/.config/mise/conf.d/00-dotfiles.toml" "$REPO_ROOT/mise/conf.d/00-dotfiles.toml"
         assert_eq 'original directory' "$(cat "$FIXTURE_HOME/.config/fish.bak.1/original")" 'directory backup changed'
-        assert_eq 'original file' "$(cat "$FIXTURE_HOME/.config/herdr/config.toml.bak.1")" 'file backup changed'
+        assert_eq 'original file' "$(cat "$FIXTURE_HOME/.config/hunk/config.toml.bak.1")" 'file backup changed'
         assert_symlink "$FIXTURE_HOME/.config/mise/conf.d.bak.1" "$FIXTURE_HOME/user-mise"
         grep -Fq 'backups and managed links are preserved' "$FIXTURE_ROOT/uninstall.out" ||
             fail 'missing restore capability did not explain its recovery behavior'
@@ -2207,9 +1930,9 @@ test_equivalent_relative_links_are_idempotent() {
     ln -s ../../repo-alias/fish "$FIXTURE_HOME/.config/fish"
     ln -s "$REPO_ROOT/zsh/.zshrc" "$FIXTURE_ROOT/zsh-source-alias"
     ln -s ../zsh-source-alias "$FIXTURE_HOME/.zshrc"
-    mkdir -p "$FIXTURE_HOME/user-herdr"
-    ln -s "$REPO_ROOT/herdr/config.toml" "$FIXTURE_HOME/user-herdr/config.toml"
-    ln -s "$FIXTURE_HOME/user-herdr" "$FIXTURE_HOME/.config/herdr"
+    mkdir -p "$FIXTURE_HOME/user-hunk"
+    ln -s "$REPO_ROOT/hunk/config.toml" "$FIXTURE_HOME/user-hunk/config.toml"
+    ln -s "$FIXTURE_HOME/user-hunk" "$FIXTURE_HOME/.config/hunk"
 
     run_installer
 
@@ -2217,10 +1940,10 @@ test_equivalent_relative_links_are_idempotent() {
         "installer replaced an equivalent relative link"
     assert_eq "../zsh-source-alias" "$(readlink "$FIXTURE_HOME/.zshrc")" \
         "installer replaced an equivalent file-source alias chain"
-    assert_symlink "$FIXTURE_HOME/.config/herdr" "$FIXTURE_HOME/user-herdr"
+    assert_symlink "$FIXTURE_HOME/.config/hunk" "$FIXTURE_HOME/user-hunk"
     assert_symlink \
-        "$FIXTURE_HOME/.config/herdr/config.toml" \
-        "$REPO_ROOT/herdr/config.toml"
+        "$FIXTURE_HOME/.config/hunk/config.toml" \
+        "$REPO_ROOT/hunk/config.toml"
     for candidate in "$FIXTURE_HOME"/.config/fish.bak.*; do
         [[ ! -e "$candidate" && ! -L "$candidate" ]] ||
             fail "installer backed up an equivalent relative link"
@@ -2229,7 +1952,7 @@ test_equivalent_relative_links_are_idempotent() {
         [[ ! -e "$candidate" && ! -L "$candidate" ]] ||
             fail "installer backed up an equivalent file-source alias chain"
     done
-    for candidate in "$FIXTURE_HOME"/.config/herdr.bak.*; do
+    for candidate in "$FIXTURE_HOME"/.config/hunk.bak.*; do
         [[ ! -e "$candidate" && ! -L "$candidate" ]] ||
             fail "installer backed up a parent containing an equivalent nested link"
     done
@@ -2237,10 +1960,10 @@ test_equivalent_relative_links_are_idempotent() {
     run_uninstaller 0
     assert_not_exists "$FIXTURE_HOME/.config/fish"
     assert_not_exists "$FIXTURE_HOME/.zshrc"
-    assert_symlink "$FIXTURE_HOME/.config/herdr" "$FIXTURE_HOME/user-herdr"
+    assert_symlink "$FIXTURE_HOME/.config/hunk" "$FIXTURE_HOME/user-hunk"
     assert_symlink \
-        "$FIXTURE_HOME/.config/herdr/config.toml" \
-        "$REPO_ROOT/herdr/config.toml"
+        "$FIXTURE_HOME/.config/hunk/config.toml" \
+        "$REPO_ROOT/hunk/config.toml"
     pass "equivalent direct and nested links remain untouched"
 }
 
@@ -2253,7 +1976,7 @@ test_link_preflight_prevents_partial_configuration() {
     cp "$REPO_ROOT/install.sh" "$REPO_ROOT/Brewfile" "$fixture_repo/"
     cp "$REPO_ROOT/templates/local.fish" "$REPO_ROOT/templates/local.zsh" \
         "$fixture_repo/templates/"
-    for source_name in fish ghostty herdr herdr-app hunk lazygit nvim tmux docs terminal-browser zsh; do
+    for source_name in fish ghostty hunk lazygit nvim tmux docs terminal-browser zsh; do
         ln -s "$REPO_ROOT/$source_name" "$fixture_repo/$source_name"
     done
     FIXTURE_INSTALL_REPO_ROOT="$(cd "$fixture_repo" && pwd -P)"
@@ -2295,7 +2018,7 @@ test_link_preflight_prevents_partial_configuration() {
     fixture_repo="$FIXTURE_ROOT/repo"
     mkdir -p "$fixture_repo"
     cp "$REPO_ROOT/install.sh" "$REPO_ROOT/Brewfile" "$fixture_repo/"
-    for source_name in fish ghostty herdr herdr-app hunk lazygit mise nvim tmux templates terminal-browser zsh; do
+    for source_name in fish ghostty hunk lazygit mise nvim tmux templates terminal-browser zsh; do
         ln -s "$REPO_ROOT/$source_name" "$fixture_repo/$source_name"
     done
     FIXTURE_INSTALL_REPO_ROOT="$(cd "$fixture_repo" && pwd -P)"
@@ -2314,7 +2037,7 @@ test_link_preflight_prevents_partial_configuration() {
     mkdir -p "$fixture_repo/docs/agents"
     cp "$REPO_ROOT/install.sh" "$REPO_ROOT/Brewfile" "$fixture_repo/"
     cp "$REPO_ROOT/docs/agents/development-workflow.md" "$fixture_repo/docs/agents/"
-    for source_name in fish ghostty herdr herdr-app hunk lazygit mise nvim tmux templates terminal-browser zsh; do
+    for source_name in fish ghostty hunk lazygit mise nvim tmux templates terminal-browser zsh; do
         ln -s "$REPO_ROOT/$source_name" "$fixture_repo/$source_name"
     done
     FIXTURE_INSTALL_REPO_ROOT="$(cd "$fixture_repo" && pwd -P)"
@@ -2338,7 +2061,7 @@ test_checkout_overlap_is_rejected_before_provisioning() {
         fixture_repo="$FIXTURE_HOME/$placement"
         mkdir -p "$fixture_repo"
         cp "$REPO_ROOT/install.sh" "$REPO_ROOT/Brewfile" "$fixture_repo/"
-        for source_name in fish ghostty herdr herdr-app hunk lazygit mise nvim tmux docs templates terminal-browser zsh; do
+        for source_name in fish ghostty hunk lazygit mise nvim tmux docs templates terminal-browser zsh; do
             cp -R "$REPO_ROOT/$source_name" "$fixture_repo/$source_name"
         done
         FIXTURE_INSTALL_REPO_ROOT="$(cd -P "$fixture_repo" && pwd -P)"
@@ -2649,12 +2372,12 @@ test_skill_links_preserve_existing_and_redirected_skills() {
     local container mode
     for container in .agents/skills .claude/skills; do
         new_fixture "skill-conflict-${container//\//-}" Darwin
-        mkdir -p "$FIXTURE_HOME/$container/herdr-app"
-        printf 'personal herdr skill\n' >"$FIXTURE_HOME/$container/herdr-app/SKILL.md"
+        mkdir -p "$FIXTURE_HOME/$container/parallel-worktrees"
+        printf 'personal parallel-worktrees skill\n' >"$FIXTURE_HOME/$container/parallel-worktrees/SKILL.md"
         run_installer failure --skip-mise-runtimes
         grep -Fq 'an existing global skill uses this name' "$FIXTURE_OUTPUT" ||
             fail "global skill conflict was not actionable"
-        grep -Fxq 'personal herdr skill' "$FIXTURE_HOME/$container/herdr-app/SKILL.md" ||
+        grep -Fxq 'personal parallel-worktrees skill' "$FIXTURE_HOME/$container/parallel-worktrees/SKILL.md" ||
             fail "existing global skill was changed"
         assert_not_exists "$FIXTURE_HOME/.config"
         assert_log_count 0 "brew bootstrap" "$FIXTURE_LOG"
@@ -2665,7 +2388,7 @@ test_skill_links_preserve_existing_and_redirected_skills() {
         run_installer failure --skip-mise-runtimes
         grep -Fq 'agent configuration directory is a symlink' "$FIXTURE_OUTPUT" ||
             fail "redirected skill container was not rejected"
-        assert_not_exists "$FIXTURE_HOME/redirected/herdr-app"
+        assert_not_exists "$FIXTURE_HOME/redirected/parallel-worktrees"
         assert_not_exists "$FIXTURE_HOME/redirected/development-review"
         assert_log_count 0 "brew bootstrap" "$FIXTURE_LOG"
 
@@ -2679,7 +2402,7 @@ test_skill_links_preserve_existing_and_redirected_skills() {
             else
                 run_uninstaller 0
             fi
-            assert_symlink "$FIXTURE_HOME/redirected/herdr-app" "$REPO_ROOT/docs/agents/skills/herdr-app"
+            assert_symlink "$FIXTURE_HOME/redirected/parallel-worktrees" "$REPO_ROOT/docs/agents/skills/parallel-worktrees"
             assert_symlink "$FIXTURE_HOME/redirected/development-review" \
                 "$REPO_ROOT/docs/agents/skills/development-review"
         done
@@ -2721,7 +2444,6 @@ test_dependency_manifests_match_the_install_contract() {
         'brew "fish"'
         'brew "zsh"'
         'brew "neovim"'
-        'brew "herdr"'
         'brew "tmux"'
         'brew "lazygit"'
         'brew "hunk"'
@@ -2786,9 +2508,6 @@ test_plannotator_full_install_runs_unless_present
 test_plannotator_claude_plugin_is_added_once
 test_installer_requests_bash_shellenv
 test_ghostty_compatibility_precedes_configuration_links
-test_herdr_app_installation_preserves_existing_applications
-test_herdr_app_links_preserve_state_and_restore_personal_files
-test_herdr_app_home_preflight_and_uninstall_are_safe
 test_concurrent_installers_preserve_original_backup
 test_broken_font_links_do_not_count_as_installed
 test_local_templates_are_published_complete_without_overwriting

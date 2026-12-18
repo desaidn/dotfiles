@@ -282,7 +282,7 @@ Combined validation:
 At the user's request, mutation tests exercised the added regressions against
 independent faults in temporary exports of the committed code. The user directed
 that mutations must not be committed and asked to inspect the experiment in
-Herdr/Neovim. The temporary report, exact patches, logs, and reproduction runners
+Neovim. The temporary report, exact patches, logs, and reproduction runners
 were opened in a separate `mutation-tests` tab; the reviewed checkout stayed
 unchanged during those experiments.
 

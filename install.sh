@@ -10,7 +10,6 @@ HOMEBREW_INSTALL_URL="https://raw.githubusercontent.com/Homebrew/install/HEAD/in
 PLANNOTATOR_INSTALL_URL="https://plannotator.ai/install.sh"
 BREW_BIN=""
 GHOSTTY_BIN=""
-HERDR_APP_BIN=""
 LINUX_PACKAGE_MANAGER=""
 LINUX_FISH_PATH=""
 SKIP_MISE_RUNTIMES=0
@@ -87,30 +86,11 @@ normalize_agent_directory() {
 CODEX_DIRECTORY="$(normalize_agent_directory "${CODEX_HOME-$HOME/.codex}")"
 PI_DIRECTORY="$(normalize_agent_directory "${PI_CODING_AGENT_DIR-$HOME/.pi/agent}")"
 WORKFLOW_HOME="$(normalize_agent_directory "$HOME")"
-HERDR_APP_DIRECTORY="$(normalize_agent_directory "${HERDR_APP_HOME-$HOME/.config/herdr-app}")"
-HERDR_APP_FILES=(
-    settings.json
-    themes/terminal.json
-    keys.json
-    mods/keyboard-guide/mod.json
-    mods/keyboard-guide/main.js
-    mods/keyboard-tabs/mod.json
-    mods/keyboard-tabs/main.js
-    mods/keyboard-spaces/mod.json
-    mods/keyboard-spaces/main.js
-    mods/keyboard-agents/mod.json
-    mods/keyboard-agents/main.js
-    mods/keyboard-status/mod.json
-    mods/keyboard-status/main.js
-    layouts/keyboard.svg
-    layouts/keyboard.json
-)
 # Global skills shared by Codex and pi (~/.agents/skills) and Claude Code.
 SKILL_SOURCES=(
     docs/agents/skills/browser-pages
     docs/agents/skills/coding
     docs/agents/skills/development-review
-    docs/agents/skills/herdr-app
     docs/agents/skills/parallel-worktrees
     docs/agents/skills/writing
 )
@@ -172,7 +152,7 @@ preflight_workflow_links() {
     local directory target line redirected protected physical_directory physical_target
     local container source
     local managed_targets=(
-        .config/fish .config/ghostty .config/herdr/config.toml
+        .config/fish .config/ghostty
         .config/hunk/config.toml .config/lazygit .config/mise/conf.d/00-dotfiles.toml
         .config/nvim .config/terminal-browser/settings.json .config/tmux .zshrc
         .local/bin/show-page
@@ -184,11 +164,6 @@ preflight_workflow_links() {
             managed_targets+=("$container/${source##*/}")
         done
     done
-    if [[ "$OS_NAME" == "Darwin" ]]; then
-        for target in "${HERDR_APP_FILES[@]}"; do
-            managed_targets+=("$HERDR_APP_DIRECTORY/$target")
-        done
-    fi
     validate_agent_directory "$CODEX_DIRECTORY" CODEX_HOME
     validate_agent_directory "$PI_DIRECTORY" PI_CODING_AGENT_DIR
     # Never place a harness root inside a link that installation will create.
@@ -457,27 +432,6 @@ has_ghostty() {
     return 1
 }
 
-has_herdr_app() {
-    local application_dirs candidate old_ifs
-    HERDR_APP_BIN="$(command -v herdr-app || true)"
-    [[ -z "$HERDR_APP_BIN" ]] || return 0
-    application_dirs="${DOTFILES_APPLICATION_DIRS:-/Applications:$HOME/Applications}"
-    old_ifs="$IFS"
-    IFS=:
-    for candidate in $application_dirs; do
-        if [[ -x "$candidate/Herdr.app/Contents/MacOS/Herdr" ]]; then
-            HERDR_APP_BIN="$candidate/Herdr.app/Contents/MacOS/Herdr"
-            IFS="$old_ifs"
-            return 0
-        fi
-        if [[ -e "$candidate/Herdr.app" || -L "$candidate/Herdr.app" ]]; then
-            die "Herdr.app exists but its executable is missing; preserve or repair the application and rerun: $candidate/Herdr.app"
-        fi
-    done
-    IFS="$old_ifs"
-    return 1
-}
-
 has_jetbrains_mono_file() {
     local font_dirs candidate font old_ifs
     font_dirs="${DOTFILES_FONT_DIRS:-/Library/Fonts:$HOME/Library/Fonts}"
@@ -558,20 +512,6 @@ install_macos_casks() {
     fi
     has_jetbrains_mono_file ||
         die "JetBrains Mono installation completed but the font could not be found"
-
-    if ! has_herdr_app; then
-        if brew_cask_installed herdr-app; then
-            die "Homebrew records the Herdr app cask, but Herdr.app is missing; repair the cask and rerun"
-        fi
-        "$BREW_BIN" install --cask herdr-app
-    fi
-    has_herdr_app || die "Herdr app installation completed but Herdr.app could not be found"
-    output="$("$HERDR_APP_BIN" --version 2>/dev/null)" ||
-        die "Herdr app at '$HERDR_APP_BIN' could not report its version; repair the application and rerun"
-    version="${output%%$'\n'*}"
-    version="${version#herdr-app }"
-    version_at_least "$version" "0.1.16" ||
-        die "Herdr app 0.1.16+ is required for this configuration (found '${version:-unknown}'); update Herdr app and rerun"
 
     install_macos_app Raycast raycast
     install_macos_app FlashSpace flashspace
@@ -718,7 +658,7 @@ validate_brew_dependencies() {
     errors=()
 
     for command_name in \
-        git fish zsh nvim herdr tmux lazygit hunk mise atuin btop gh rg \
+        git fish zsh nvim tmux lazygit hunk mise atuin btop gh rg \
         tree-sitter cmake ctest ninja uv
     do
         command -v "$command_name" >/dev/null 2>&1 || missing+=("$command_name")
@@ -971,7 +911,6 @@ preflight_links() {
     file_sources=(
         Brewfile
         docs/agents/development-workflow.md
-        herdr/config.toml
         hunk/config.toml
         mise/conf.d/00-dotfiles.toml
         nvim/lua/custom/lib/neovim.lua
@@ -981,11 +920,6 @@ preflight_links() {
         templates/local.fish
         templates/local.zsh
     )
-    if [[ "$OS_NAME" == "Darwin" ]]; then
-        for source in "${HERDR_APP_FILES[@]}"; do
-            file_sources+=("herdr-app/$source")
-        done
-    fi
 
     for source in "${directory_sources[@]}"; do
         [[ -d "$REPO_ROOT/$source" ]] ||
@@ -1004,7 +938,6 @@ preflight_links() {
     for source in "${directory_sources[@]}"; do
         preflight_link_location "$source" ".config/$source"
     done
-    preflight_link_location herdr/config.toml .config/herdr/config.toml .config/herdr
     preflight_link_location hunk/config.toml .config/hunk/config.toml .config/hunk
     preflight_link_location terminal-browser/settings.json \
         .config/terminal-browser/settings.json .config/terminal-browser
@@ -1013,12 +946,6 @@ preflight_links() {
         preflight_link_location mise/conf.d/00-dotfiles.toml .config/mise/conf.d/00-dotfiles.toml .config/mise/conf.d
     fi
     preflight_link_location zsh/.zshrc .zshrc
-    if [[ "$OS_NAME" == "Darwin" ]]; then
-        preflight_herdr_app_directory
-        for source in "${HERDR_APP_FILES[@]}"; do
-            preflight_link_location "herdr-app/$source" "$HERDR_APP_DIRECTORY/$source"
-        done
-    fi
 
     required_directories=(
         "$HOME/.config"
@@ -1043,36 +970,6 @@ preflight_links() {
     preflight_workflow_links
 }
 
-preflight_herdr_app_directory() {
-    local directory redirected protected physical_directory physical_protected
-    for directory in "$HERDR_APP_DIRECTORY" "$HERDR_APP_DIRECTORY/themes" \
-        "$HERDR_APP_DIRECTORY/layouts" "$HERDR_APP_DIRECTORY/mods" \
-        "$HERDR_APP_DIRECTORY/mods/keyboard-guide" "$HERDR_APP_DIRECTORY/mods/keyboard-tabs" \
-        "$HERDR_APP_DIRECTORY/mods/keyboard-spaces" \
-        "$HERDR_APP_DIRECTORY/mods/keyboard-agents" "$HERDR_APP_DIRECTORY/mods/keyboard-status"
-    do
-        validate_agent_directory "$directory" HERDR_APP_HOME
-        redirected="$(redirected_agent_parent "$directory")"
-        [[ -z "$redirected" ]] ||
-            die "Herdr app configuration container is a symlink; preserve it and reconcile the personal files explicitly: $redirected"
-    done
-    physical_directory="$(physical_path "$HERDR_APP_DIRECTORY")"
-    for protected in "$REPO_ROOT" "$CODEX_DIRECTORY" "$PI_DIRECTORY" \
-        "$HOME/.agents" "$HOME/.claude" "$LOCAL_DIR" "$HOME/.config/fish" "$HOME/.config/ghostty" \
-        "$HOME/.config/herdr" "$HOME/.config/hunk" "$HOME/.config/lazygit" \
-        "$HOME/.config/mise" "$HOME/.config/nvim" "$HOME/.config/terminal-browser" \
-        "$HOME/.config/tmux"
-    do
-        physical_protected="$(physical_path "$protected")"
-        case "$physical_directory/" in
-            "$physical_protected/"*) die "HERDR_APP_HOME overlaps the checkout or another managed configuration: $HERDR_APP_DIRECTORY" ;;
-        esac
-        case "$physical_protected/" in
-            "$physical_directory/"*) die "HERDR_APP_HOME overlaps the checkout or another managed configuration: $HERDR_APP_DIRECTORY" ;;
-        esac
-    done
-}
-
 initialize_template() (
     local source="$REPO_ROOT/$1" target="$2" parent name staging
     [[ ! -e "$target" && ! -L "$target" ]] || return 0
@@ -1093,17 +990,6 @@ initialize_local_template() {
     initialize_template "templates/$1" "$LOCAL_DIR/$1"
 }
 
-link_herdr_app_configs() {
-    local file
-    mkdir -p "$HERDR_APP_DIRECTORY/themes" "$HERDR_APP_DIRECTORY/layouts" \
-        "$HERDR_APP_DIRECTORY/mods/keyboard-guide" "$HERDR_APP_DIRECTORY/mods/keyboard-tabs" \
-        "$HERDR_APP_DIRECTORY/mods/keyboard-spaces" \
-        "$HERDR_APP_DIRECTORY/mods/keyboard-agents" "$HERDR_APP_DIRECTORY/mods/keyboard-status"
-    for file in "${HERDR_APP_FILES[@]}"; do
-        link "herdr-app/$file" "$HERDR_APP_DIRECTORY/$file"
-    done
-}
-
 link_configs() (
     local lock_directory="$LOCAL_DIR/.install-lock" container source
     mkdir -p "$LOCAL_DIR"
@@ -1119,12 +1005,9 @@ link_configs() (
     link fish        .config/fish
     if [[ "$OS_NAME" == "Darwin" ]]; then
         link ghostty     .config/ghostty
-        link_herdr_app_configs
     else
         echo "  skipped:        $HOME/.config/ghostty (macOS-only)"
-        echo "  skipped:        $HERDR_APP_DIRECTORY (macOS-only)"
     fi
-    link_nested herdr/config.toml .config/herdr/config.toml .config/herdr
     link_nested hunk/config.toml .config/hunk/config.toml .config/hunk
     link lazygit     .config/lazygit
     if (( SKIP_MISE_RUNTIMES == 0 )); then

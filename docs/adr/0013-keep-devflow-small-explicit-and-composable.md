@@ -4,7 +4,7 @@ status: superseded by ADR-0015
 
 # Keep devflow small, explicit, and composable
 
-Devflow is a small general-purpose CLI for one common coding-agent flow: `start` creates `wip/<feature>` from the Invoking Checkout's current commit or resumes it without rewriting, `review` presents an exact Change Set through Herdr, Neovim, and Hunk and records `review/<name>`, and `land` squash-merges one explicitly approved local review into an explicit existing local target. WIP remains append-only, local review points to the exact WIP head, and externally authored code uses the same Review Flow without creating WIP or becoming landable.
+Devflow is a small general-purpose CLI for one common coding-agent flow: `start` creates `wip/<feature>` from the Invoking Checkout's current commit or resumes it without rewriting, `review` presents an exact Change Set through Neovim and Hunk and records `review/<name>`, and `land` squash-merges one explicitly approved local review into an explicit existing local target. WIP remains append-only, local review points to the exact WIP head, and externally authored code uses the same Review Flow without creating WIP or becoming landable.
 
 Direct user and project instructions own checkout and worktree preparation, the explicit Review Base, the Landing Target, publishing, team review, and onward delivery. Devflow operates in the checkout where it is invoked and does not infer team branch conventions, manage worktrees, create landing targets, push, clean up successful work, embed project configuration, or provide a plugin system; its Composition Surface is the command line and JSON results.
 

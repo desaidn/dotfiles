@@ -48,6 +48,6 @@ Point an agent at one brief and ask it to take ownership of that item. The agent
 - [Improve installer upgrade tolerance](07-installer-upgrade-tolerance.md)
 - [Add a curlable dotfiles bootstrap](08-curlable-dotfiles-bootstrap.md)
 - [Complete the primary Neovim language-support plan](09-complete-primary-language-support.md)
-- [Align Rex's background with Ghostty and Herdr](10-align-rex-background.md)
+- [Align Rex's background with Ghostty](10-align-rex-background.md)
 - [Unify macOS app installation](11-unify-macos-app-installation.md)
 - [Establish shared configuration quality tooling](12-configuration-quality-tooling.md)

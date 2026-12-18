@@ -18,14 +18,12 @@ skills, loaded when the task reaches them; see
 Identify the calling pane from the current environment before the first
 terminal action. Repeat this when resuming a conversation or changing hosts.
 “Here” means that pane or its workspace, even if the person is looking at
-another window. If they name a different app, host, session, or space, use
-that destination for the request and resolve its IDs there.
+another window. If they name a different app, host, or session, use that
+destination for the request and resolve its IDs there.
 
 | Calling terminal | How to identify it | Guide to use |
 | --- | --- | --- |
 | Rex | `REX_BLOCK` is set; Rex does not set `REX_SESSION`. `rex --autostart=false block inspect "$REX_BLOCK" --json` returns the pane's `session_id` and `block.window_id`. Pass `-s "$REX_BLOCK"` wherever a command needs the calling session. | `rex` |
-| Herdr app or herdr-core | `HC_TERMINAL_ID` is set. `hc get "$HC_TERMINAL_ID" --json` returns the live terminal at that `address`. Its `herdr.space` and `herdr.tab` labels identify its placement when it has one. | `herdr-app` |
-| Herdr TUI | `HERDR_ENV=1` and `HERDR_PANE_ID` is set. `herdr pane current --current` resolves the calling pane in its workspace and tab. | `herdr --skill` |
 | tmux | `TMUX` and `TMUX_PANE` are set. `tmux display-message -p -t "$TMUX_PANE" '#{pane_id}'` verifies the pane. | Native tmux commands |
 
 Use the check for the workspace indicated by the calling environment.
@@ -33,9 +31,8 @@ With no markers or other evidence of a managed pane, use the plain terminal.
 An installed CLI or an open window can belong to a different workspace.
 If markers are incomplete, stale, or conflicting, check the agent's
 controlling terminal or process ancestry on its own host before querying
-a candidate. In particular, `hc` can start a stopped core. If ownership
-still cannot be resolved, ask for a destination when an operation needs
-a tab or pane. Other work can continue.
+a candidate. If ownership still cannot be resolved, ask for a destination
+when an operation needs a tab or pane. Other work can continue.
 
 ## Stay within the agreed task
 
@@ -283,8 +280,6 @@ which misses any change made since then.
   delivering a change.
 - **`rex`** for the selected Rex workspace. `rex skill show` supplies the
   installed CLI's guide if the harness has no copy of the skill.
-- **`herdr-app`** for the selected Herdr app or herdr-core workspace,
-  including terminals on its connected machines.
 - **`parallel-worktrees`**, before splitting work across worktrees, starting
   or managing agents on separate ideas or coordinated pieces of a feature, or
   working as a manager or worker in such a group.
@@ -296,5 +291,3 @@ which misses any change made since then.
   terminal-browser's bundled `terminal-browser` skill with it.
 - **Hunk's bundled skill**, read with `hunk skill show hunk-review`, before
   driving a live Hunk session. It matches the installed Hunk version.
-- **Herdr TUI's bundled skill**, read with `herdr --skill`, when the task runs
-  in Herdr TUI.

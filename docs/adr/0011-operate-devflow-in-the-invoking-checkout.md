@@ -7,7 +7,7 @@ status: amended by ADR-0013 and ADR-0015
 Devflow uses only the Invoking Checkout for Work Flow and Review Flow, whether
 that checkout is the repository's primary working tree or a worktree the user
 created. It never performs a worktree lifecycle action or chooses another
-checkout: WIP selection, Herdr, Neovim, Hunk, and Editor Handoff stay in the
+checkout: WIP selection, Neovim, Hunk, and Editor Handoff stay in the
 same project context so the review Neovim performs normal project-root discovery
 with full language tooling and can use that checkout's dependencies, generated
 artifacts, and build state. If a required branch is observed checked out

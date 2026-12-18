@@ -44,7 +44,7 @@ The main workflow boundaries are:
 - Hunk owns complete stacked review of the working tree and the index.
 - lazygit owns Git transactions: staging, commits, stashes, branches, history,
   and object selection.
-- Herdr owns the daily top-level workspace; tmux remains the top-level
+- Rex owns the daily top-level workspace; tmux remains the top-level
   fallback and compatibility multiplexer. Neovim does not duplicate either
   manager's navigation.
 
