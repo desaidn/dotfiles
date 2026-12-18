@@ -389,8 +389,9 @@ read each group in context with `--context`. Judge each one:
 Check a candidate against the existing guidance first, and against the
 user's later decisions: a request can conflict with a later one, as "stop
 opening review tabs" did with "open a review tab". Write a new skill or
-change one following the repository's
-[writing-great-skills](../writing-great-skills/SKILL.md) guide.
+change one following the
+[writing-great-skills](../../../docs/agents/skills/writing-great-skills/SKILL.md)
+guide.
 
 For each candidate, retain a source locator (thread title/date and ID or an
 available link), a short quote or faithful paraphrase, the observed friction,

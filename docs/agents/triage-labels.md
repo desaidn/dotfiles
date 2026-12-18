@@ -1,13 +1,14 @@
-# Triage Labels
+# Triage labels
 
-The skills speak in terms of five canonical triage roles. This file maps those roles to the actual label strings used in this repo's issue tracker.
+Triage of [GitHub issues](issue-tracker.md) uses five labels:
 
-| Label in mattpocock/skills | Label in our tracker | Meaning                                  |
-| -------------------------- | -------------------- | ---------------------------------------- |
-| `needs-triage`             | `needs-triage`       | Maintainer needs to evaluate this issue  |
-| `needs-info`               | `needs-info`         | Waiting on reporter for more information |
-| `ready-for-agent`          | `ready-for-agent`    | Fully specified, ready for an AFK agent  |
-| `ready-for-human`          | `ready-for-human`    | Requires human implementation            |
-| `wontfix`                  | `wontfix`            | Will not be actioned                     |
+| Label             | Meaning                                                       |
+| ----------------- | ------------------------------------------------------------- |
+| `needs-triage`    | The maintainer has not evaluated the issue yet.               |
+| `needs-info`      | The issue waits on its reporter for more information.         |
+| `ready-for-agent` | The issue is fully specified, and an agent can work it alone. |
+| `ready-for-human` | A person needs to implement the issue.                        |
+| `wontfix`         | The issue will not be worked on.                              |
 
-When a skill mentions a role, use the corresponding label string from this table.
+GitHub creates only `wontfix` by default. Create each of the other four with
+`gh label create` before its first use.

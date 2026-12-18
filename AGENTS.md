@@ -270,7 +270,9 @@ for coordinated work across worktrees, and the
 read, and the [`coding` skill](docs/agents/skills/coding/SKILL.md) for code
 and its comments, and the
 [`browser-pages` skill](docs/agents/skills/browser-pages/SKILL.md) for pages
-shown beside the conversation. The repository installs its six shared skills
+shown beside the conversation. Read the
+[`writing-great-skills` skill](docs/agents/skills/writing-great-skills/SKILL.md)
+before writing or changing a skill. The repository installs its six shared skills
 for all three harnesses. Rex and terminal-browser supply their own skills.
 See
 [ADR 0016](docs/adr/0016-split-the-agent-workflow-into-rules-and-skills.md),
@@ -352,13 +354,14 @@ harness, and agents load a skill only when its description matches the task:
 | Codex and Pi | `~/.agents/skills/<name>` |
 | Claude Code  | `~/.claude/skills/<name>` |
 
-| Skill                                                                  | Purpose                                                                                                                                                                                                         |
-| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`browser-pages`](docs/agents/skills/browser-pages/SKILL.md)           | Pages shown beside the conversation: when a page helps, opening one with `show-page`, asking for comments in Plannotator, driving a page with terminal-browser, and closing what the agent opened               |
-| [`coding`](docs/agents/skills/coding/SKILL.md)                         | Code and its comments: reading dependency documentation first, raising tradeoffs, functional layered design, errors as data, the codebase ontology, reuse, comment conventions, and durable links               |
-| [`development-review`](docs/agents/skills/development-review/SKILL.md) | Review, findings, adversarial review on request, approval, landing, and optional delivery as a code review submission or GitHub pull request, with one procedure on every machine                               |
-| [`parallel-worktrees`](docs/agents/skills/parallel-worktrees/SKILL.md) | Running parallel worktrees from a clean root checkout: independent ideas, or a manager and workers on a coordinated feature with a canonical WIP branch, review pieces, testing, recovery, handoff, and cleanup |
-| [`writing`](docs/agents/skills/writing/SKILL.md)                       | Prose other people read: design documents, incident reviews, wiki pages, email, chat messages, review descriptions, and replies to review comments                                                              |
+| Skill                                                                      | Purpose                                                                                                                                                                                                                                                                                        |
+| -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`browser-pages`](docs/agents/skills/browser-pages/SKILL.md)               | Pages shown beside the conversation: when a page helps, opening one with `show-page`, asking for comments in Plannotator, driving a page with terminal-browser, and closing what the agent opened                                                                                              |
+| [`coding`](docs/agents/skills/coding/SKILL.md)                             | Code and its comments: reading dependency documentation first, raising tradeoffs, functional layered design, errors as data, the codebase ontology, reuse, comment conventions, and durable links                                                                                              |
+| [`development-review`](docs/agents/skills/development-review/SKILL.md)     | Review, findings, adversarial review on request, approval, landing, and optional delivery as a code review submission or GitHub pull request, with one procedure on every machine                                                                                                              |
+| [`parallel-worktrees`](docs/agents/skills/parallel-worktrees/SKILL.md)     | Running parallel worktrees from a clean root checkout: independent ideas, or a manager and workers on a coordinated feature with a canonical WIP branch, review pieces, testing, recovery, handoff, and cleanup                                                                                |
+| [`writing`](docs/agents/skills/writing/SKILL.md)                           | Prose other people read: design documents, incident reviews, wiki pages, email, chat messages, review descriptions, and replies to review comments                                                                                                                                             |
+| [`writing-great-skills`](docs/agents/skills/writing-great-skills/SKILL.md) | Writing and editing skills: model-invoked or user-invoked, descriptions, what stays in `SKILL.md` and what moves to linked files, when to split, and pruning. Copied from [Matt Pocock's skills](https://github.com/mattpocock/skills) under the MIT license, and runs only when typed by name |
 
 Rex manages its `rex` skill and supported harness hooks separately. See
 [Rex setup](rex/README.md#setup) for installation and status commands.
@@ -460,15 +463,28 @@ reports in that session, and expires after 30 days unless a run renews it.
 
 ### Issue tracker
 
-Issues, specs, and PRDs are tracked in GitHub Issues for `desaidn/dotfiles`; external PRs are not a triage request surface. See `docs/agents/issue-tracker.md`.
+Issues, specs, and PRDs are tracked in GitHub Issues for `desaidn/dotfiles`; external PRs are not a triage request surface. See the [issue tracker guide](docs/agents/issue-tracker.md).
 
 ### Triage labels
 
-Use the default five-label triage vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, and `wontfix`. See `docs/agents/triage-labels.md`.
+Triage GitHub issues with five labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, and `wontfix`. See the [triage labels guide](docs/agents/triage-labels.md).
 
 ### Domain docs
 
-This repo uses a single-context domain docs layout. See `docs/agents/domain.md`.
+[`CONTEXT.md`](CONTEXT.md) is the glossary of this repository's terms, and
+[`docs/adr/`](docs/adr/) holds its architecture decision records (ADRs).
+Before you design, plan, or change behavior, read the glossary and the ADRs
+for that area. Use the glossary's terms in names, docs, and replies, and not
+the words it lists under _Avoid_. If a request or a change contradicts an
+ADR, name the ADR and the conflict before going further.
+
+Keep both current as the work settles things. When a term is vague, has two
+meanings, or conflicts with the glossary, propose one term and settle it with
+the user. Add or update its entry in the same change, or propose the entry
+when the work is read-only. Offer an ADR when a decision is hard to reverse,
+would surprise a future reader, and came from a real trade-off. The
+[domain docs guide](docs/agents/domain.md) gives the glossary and ADR formats
+and explains the three tests.
 
 ## Per-machine activation
 

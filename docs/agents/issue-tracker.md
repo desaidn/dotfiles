@@ -1,17 +1,10 @@
-# Issue tracker: GitHub
+# Issue tracker
 
-Issues, specs, and PRDs for this repo live as GitHub issues. Use the `gh` CLI for all operations.
+Issues, specs, and product requirement documents (PRDs) for this repository
+live as [GitHub issues in desaidn/dotfiles](https://github.com/desaidn/dotfiles/issues).
+Use the `gh` CLI for them. `gh issue create` publishes a new one, and
+`gh issue view <number> --comments` reads one with its discussion.
 
-## Pull requests as a triage surface
-
-**PRs as a request surface: no.**
-
-This is a personal development environment repo, so external PRs are not treated as incoming feature requests for triage.
-
-## When a skill says "publish to the issue tracker"
-
-Create a GitHub issue in `desaidn/dotfiles`.
-
-## When a skill says "fetch the relevant ticket"
-
-Run `gh issue view <number> --comments`.
+This is a personal development environment, so external pull requests are not
+treated as feature requests and are not triaged. Active work that has no issue
+lives in `TODO.md`, as [AGENTS.md](../../AGENTS.md#working-todos) describes.

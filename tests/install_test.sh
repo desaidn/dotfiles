@@ -811,7 +811,7 @@ assert_workflow_links() {
     assert_symlink "$FIXTURE_HOME/.claude/rules/development-workflow.md" "$REPO_ROOT/docs/agents/development-workflow.md"
     local container skill
     for container in .agents/skills .claude/skills; do
-        for skill in browser-pages coding development-review parallel-worktrees writing; do
+        for skill in browser-pages coding development-review parallel-worktrees writing writing-great-skills; do
             assert_symlink "$FIXTURE_HOME/$container/$skill" "$REPO_ROOT/docs/agents/skills/$skill"
         done
     done
@@ -854,6 +854,8 @@ assert_common_links_removed() {
     assert_not_exists "$FIXTURE_HOME/.claude/skills/parallel-worktrees"
     assert_not_exists "$FIXTURE_HOME/.agents/skills/writing"
     assert_not_exists "$FIXTURE_HOME/.claude/skills/writing"
+    assert_not_exists "$FIXTURE_HOME/.agents/skills/writing-great-skills"
+    assert_not_exists "$FIXTURE_HOME/.claude/skills/writing-great-skills"
     assert_not_exists "$FIXTURE_HOME/.config/fish"
     assert_not_exists "$FIXTURE_HOME/.config/hunk/config.toml"
     assert_not_exists "$FIXTURE_HOME/.config/rex/init.lua"

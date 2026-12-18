@@ -93,6 +93,7 @@ SKILL_SOURCES=(
     docs/agents/skills/development-review
     docs/agents/skills/parallel-worktrees
     docs/agents/skills/writing
+    docs/agents/skills/writing-great-skills
 )
 SKILL_CONTAINERS=(
     .agents/skills

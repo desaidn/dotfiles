@@ -85,7 +85,8 @@ Work in the worktree `../dotfiles.worktrees/self-improve`, next to the root
 checkout. Create it once from `main`. In later runs, check that it is clean,
 then start a new branch, `wip/self-improve-<YYYY-MM-DD>`, from the current
 `main`. Load the guides the change needs: `writing` for prose, `coding` for
-the script, and [writing-great-skills](../../writing-great-skills/SKILL.md)
+the script, and
+[writing-great-skills](../../../../docs/agents/skills/writing-great-skills/SKILL.md)
 for a skill. A new global skill goes under `docs/agents/skills/<name>/`; add
 its name to the skill lists in `install.sh`, `uninstall.sh`, and
 `tests/install_test.sh`, and update the skill table and count in AGENTS.md.
