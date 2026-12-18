@@ -276,8 +276,9 @@ before writing or changing a skill. The repository installs its six shared skill
 for all three harnesses. Rex and terminal-browser supply their own skills.
 See
 [ADR 0016](docs/adr/0016-split-the-agent-workflow-into-rules-and-skills.md),
-[ADR 0017](docs/adr/0017-run-parallel-work-from-a-clean-root-checkout.md), and
-[ADR 0018](docs/adr/0018-let-the-scheduled-run-land-its-own-fixes.md).
+[ADR 0017](docs/adr/0017-run-parallel-work-from-a-clean-root-checkout.md),
+[ADR 0018](docs/adr/0018-let-the-scheduled-run-land-its-own-fixes.md), and
+[ADR 0019](docs/adr/0019-run-adversarial-review-agents-before-each-review.md).
 Keep the shared workflow and global skills free of employer-internal tool,
 service, and host names: machine-installed instructions supply those. Keep
 them free of what employer work revealed, too, even with the names removed:
@@ -358,7 +359,7 @@ harness, and agents load a skill only when its description matches the task:
 | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [`browser-pages`](docs/agents/skills/browser-pages/SKILL.md)               | Pages shown beside the conversation: when a page helps, opening one with `show-page`, asking for comments in Plannotator, driving a page with terminal-browser, and closing what the agent opened                                                                                              |
 | [`coding`](docs/agents/skills/coding/SKILL.md)                             | Code and its comments: reading dependency documentation first, raising tradeoffs, functional layered design, errors as data, the codebase ontology, reuse, comment conventions, and durable links                                                                                              |
-| [`development-review`](docs/agents/skills/development-review/SKILL.md)     | Review, findings, adversarial review on request, approval, landing, and optional delivery as a code review submission or GitHub pull request, with one procedure on every machine                                                                                                              |
+| [`development-review`](docs/agents/skills/development-review/SKILL.md)     | Review, adversarial review agents, findings, approval, landing, and optional delivery as a code review submission or GitHub pull request, with one procedure on every machine                                                                                                                  |
 | [`parallel-worktrees`](docs/agents/skills/parallel-worktrees/SKILL.md)     | Running parallel worktrees from a clean root checkout: independent ideas, or a manager and workers on a coordinated feature with a canonical WIP branch, review pieces, testing, recovery, handoff, and cleanup                                                                                |
 | [`writing`](docs/agents/skills/writing/SKILL.md)                           | Prose other people read: design documents, incident reviews, wiki pages, email, chat messages, review descriptions, and replies to review comments                                                                                                                                             |
 | [`writing-great-skills`](docs/agents/skills/writing-great-skills/SKILL.md) | Writing and editing skills: model-invoked or user-invoked, descriptions, what stays in `SKILL.md` and what moves to linked files, when to split, and pruning. Copied from [Matt Pocock's skills](https://github.com/mattpocock/skills) under the MIT license, and runs only when typed by name |
@@ -443,7 +444,7 @@ up, and measures its own changes, and asks nothing, while all of these hold:
 - `./tests/install_test.sh` and the
   [scan tests](#repository-tests) pass, and an independent
   review, as the
-  [development-review skill](docs/agents/skills/development-review/SKILL.md#5-adversarial-review-only-when-asked)
+  [development-review skill](docs/agents/skills/development-review/SKILL.md#2-run-adversarial-review-agents)
   runs it, leaves no open finding within three rounds. Each finding is
   fixed, or rejected with its reason in the run log.
 - It lands on the local `main` branch without changing anyone's uncommitted

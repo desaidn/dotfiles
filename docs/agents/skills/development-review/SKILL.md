@@ -1,6 +1,6 @@
 ---
 name: development-review
-description: Use to open or revisit a Hunk review in the task's terminal, read review comments, review an exact commit range, or land and deliver an approved change. Covers Rex tabs, working-tree and staged diffs, and the development workflow's WIP, Review Branch, and approval rules.
+description: Use to open or revisit a Hunk review in the task's terminal, read review comments, review an exact commit range, or land and deliver an approved change. Covers the adversarial review agents that run before a review opens, Rex tabs, working-tree and staged diffs, and the development workflow's WIP, Review Branch, and approval rules.
 ---
 
 # Development review
@@ -32,7 +32,7 @@ The Review Branch and approval procedure below applies to committed snapshots.
 For local work, the source must be the current `wip/<feature>` head and the
 review name is the feature name. For externally authored code, choose a unique
 review name and record the kind as **external**; do not create WIP or land it.
-Both use the same read-only review procedure.
+Both use the same review procedure.
 
 Require no staged, unstaged, or untracked changes and no merge, rebase,
 cherry-pick, or revert in progress. Choose an explicit ancestor base; never
@@ -54,7 +54,62 @@ Inspect any existing `review/<name>` ref and record its old ID before changing
 it. Do not move a Review Branch checked out in any worktree or used by an open
 review. A Review Branch is a snapshot marker, never a second working branch.
 
-## 2. Open Neovim and Hunk
+## 2. Run adversarial review agents
+
+Before first opening a committed snapshot, have agents find, verify, and fix
+its problems, so the user reviews work that has already been challenged. Skip
+this when the user asks. For a revision, review only what changed since the
+last reviewed snapshot, not what a merge from the target brought in. Tell the
+user the agents have started, because the tab opens only after they finish.
+
+Start every agent fresh. Give it none of the author's reasoning or expected
+conclusions, and no other agent's discussion. Use the harness's subagents.
+When the user wants to watch them, or the harness has none, launch each agent
+in its own tab rooted in the checkout. Forbid every agent from starting
+further agents. If no agent is
+available, do each pass yourself, cold, and say so.
+
+1. **Reviewers look for problems.** Start up to three read-only reviewers,
+   each with one focus: behavior and failure paths; tests and validation; or
+   scope, needless complexity, and documentation the change makes stale.
+   Combine focuses for a small change. Give each the checkout, the base and
+   head IDs, the stated goal, the project's instructions, and its validation
+   commands. Ask each to try to break the change, and to report every finding
+   with its file, line, and a concrete failing scenario.
+2. **Verifiers try to disprove each finding.** Merge duplicate findings,
+   reject any that would undo a decision the user made, and split the rest
+   across a few verifiers. Give each verifier the findings but not the
+   reviewers' reasoning. A verifier reproduces each failure against the head
+   commit, in its own scratch copy outside the checkout, such as a detached
+   worktree it removes afterward. A reproduction is a failing test or command,
+   or, when none can show the failure, a concrete scenario traced through the
+   exact lines of code or text. The verifier rejects a finding when:
+   - the failure does not reproduce, or needs an input or state the code
+     cannot reach;
+   - it is a style preference or a risk with no failing scenario;
+   - its fix would add more code or complexity than the problem costs; or
+   - the problem was there before the change. Report it to the user
+     separately.
+
+   For each finding, the verifier returns its verdict and reason. A confirmed
+   finding also comes with its reproduction and the smallest fix.
+3. **An implementer fixes the confirmed findings.** For local work, one agent
+   fixes only the confirmed findings, with the smallest change, in new WIP
+   commits. It adds a test only where an existing suite already covers that
+   behavior, then runs the project's validation and commits. It leaves a
+   finding that needs a design decision for the user. For external code or a
+   review piece, skip this step.
+
+Read each verdict and reproduction before you report it. Check the
+implementer's commits yourself: read the diff, confirm each reproduction now
+passes, and confirm validation passed. Then redo section 1 for the new head
+and tree, and open the whole change from its base. In the review, add a note
+at each fix that says what was wrong, and an actionable note for each
+confirmed finding left unfixed. In the conversation, report how many findings
+the reviewers raised, how many were confirmed, fixed, and rejected, and why
+each was rejected.
+
+## 3. Open Neovim and Hunk
 
 Use the workspace and host selected by the [development workflow](../../development-workflow.md#select-the-terminal-workspace).
 For “open the review here,” use the calling Rex session.
@@ -131,7 +186,7 @@ toggles the existing Tool Tab. Changing the input replaces its Hunk process.
 defaults to working-tree changes when none is running. Preserve live notes
 before changing inputs. Hunk's `e` returns to this Neovim host.
 
-## 3. Verify the session and publish the Review Branch
+## 4. Verify the session and publish the Review Branch
 
 Inspect `hunk session list --json` until the intended session registers
 (use a bounded wait, normally ten seconds). Verify that `cwd`, `repoRoot`,
@@ -179,14 +234,15 @@ Honor the requested comparison layout. Explain the behavior before and after
 each important change, show the relevant validation evidence and its limits,
 and give the user time to inspect before moving on.
 
-## 4. Review and record findings
+## 5. Review and record findings
 
 To read comments the user left in the live review, run
 `hunk session comment list "$session_id" --type user --json`. Report the
 comment text with its file and line or hunk when available.
 
-Review the whole change set: correctness, failure paths, tests, scope, and
-documentation that the change makes stale. Add every actionable finding to
+When the user skipped the agents, review the whole change set yourself:
+correctness, failure paths, tests, scope, and documentation that the change
+makes stale. Add every actionable finding to
 that exact live session before asking the user for a decision:
 
 ```sh
@@ -202,30 +258,11 @@ and decision needed for continuity, not assume notes survive process exit.
 A review tab can exit while the conversation continues. Before asking for
 approval or pointing the user to a review, run `hunk session get` for the
 recorded session and confirm it is still live with the same base and head.
-If it has exited, reopen the same snapshot (section 2), verify it again
-(section 3), and re-add the recorded findings. Never ask for approval without
+If it has exited, reopen the same snapshot (section 3), verify it again
+(section 4), and re-add the recorded findings. Never ask for approval without
 a live, verified review. After a restart, a resume, or a move to another
 terminal workspace, do this for every open review you own without waiting to
 be asked: open each in the background and tell the user where it is.
-
-## 5. Adversarial review, only when asked
-
-When the user asks for an adversarial review, have an independent reviewer try
-to break the change rather than summarize it:
-
-- Give the reviewer the checkout, the base and head IDs, the stated goal, and
-  the project's validation commands, but not the author's reasoning or
-  expected conclusions. Keep it read-only and forbid it from starting further
-  agents.
-- In Rex, use the harness's independent reviewer or, when the user wants
-  a visible reviewer, launch the chosen agent in its own Rex tab rooted in
-  the checkout. Keep the review pane available for the user. If an independent
-  reviewer is unavailable, review cold yourself and say so.
-- Ask it to look for incorrect behavior, unhandled failure paths, missing or
-  misleading tests, scope beyond the request, and documentation drift, each
-  with a concrete failing scenario.
-- Verify each reported finding yourself before presenting it. Add confirmed
-  findings to the live Hunk session, and report which were rejected and why.
 
 ## 6. Finish or revise the review
 
@@ -235,8 +272,8 @@ session is gone from `hunk session list --json`. Do not close a shared Neovim
 host containing unrelated buffers or work.
 
 A request to revise the current task authorizes ending its own review this way
-before editing. Apply the requested changes as new WIP commits, then open and
-verify the new snapshot for fresh approval. An unrelated or pending review
+before editing. Apply the requested changes as new WIP commits, run
+section 2 on them, then open and verify the new snapshot for fresh approval. An unrelated or pending review
 still needs its owner's decision before it is replaced. If another session
 cannot establish the snapshot and approval from available conversation
 evidence, perform a fresh review and obtain fresh approval.

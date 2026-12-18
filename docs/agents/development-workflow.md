@@ -258,8 +258,10 @@ Questions and read-only discussion need none of the following.
   does the submission; the `development-review` skill's delivery reference has
   the template. Pushing, cleanup of
   branches and worktrees, and other onward steps need their own authorization.
-- **Adversarial review.** Run an independent adversarial review only when the
-  user asks for one.
+- **Adversarial review.** Before first opening a committed snapshot for
+  review, run adversarial review agents. Reviewers look for problems,
+  verifiers try to disprove each finding, and, for local work, an implementer
+  fixes the confirmed ones. Skip them when the user asks.
 - **Concurrent humans.** Recheck Git state and rerun validation after
   concurrent human operations.
   No ref or checkout is reserved against human use.
@@ -276,7 +278,7 @@ which misses any change made since then.
 - **`coding`**, before writing or changing code, including its names,
   structure, comments, and doc comments.
 - **`development-review`**, before identifying, opening, or revisiting a
-  review; adding findings; running an adversarial review; landing; or
+  review; adding findings; running adversarial review agents; landing; or
   delivering a change.
 - **`rex`** for the selected Rex workspace. `rex skill show` supplies the
   installed CLI's guide if the harness has no copy of the skill.

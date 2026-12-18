@@ -104,9 +104,9 @@ report no new diagnostics, and rerun the scan over the window that showed the
 problem.
 
 Then run an independent review as
-[the development-review skill](../../../../docs/agents/skills/development-review/SKILL.md#5-adversarial-review-only-when-asked)
-describes. Also give the reviewer AGENTS.md's conditions, the quoted
-evidence, and these questions: does the change conflict with an existing
+[the development-review skill](../../../../docs/agents/skills/development-review/SKILL.md#2-run-adversarial-review-agents)
+describes. Give every agent AGENTS.md's conditions. Also give the reviewers
+the quoted evidence and these questions: does the change conflict with an existing
 rule, could it cause new friction such as needless confirmation, does it
 touch a rule that bounds the run, and does any landed text quote a
 conversation, name people, private projects, or employer systems, or describe
